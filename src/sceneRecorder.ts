@@ -45,6 +45,23 @@ export const MOTION_MAX_DURATION_MS = 60_000;
 /** Throttle: ignore writes to the same param id within this window. */
 export const MOTION_THROTTLE_MS = 200;
 
+/** Legal ranges for params that aren't plain 0..1 macros. Mirrors
+ *  normalizeDroneSnapshot (src/session.ts) so motion from a share link
+ *  can't reach values the scene itself couldn't carry. */
+const MOTION_PARAM_RANGES: Partial<Record<MotionParamId, readonly [number, number]>> = {
+  [MOTION_PARAM_IDS.octave]: [1, 6],
+  [MOTION_PARAM_IDS.root]: [0, 11],
+  [MOTION_PARAM_IDS.pluckRate]: [0, 4],
+  [MOTION_PARAM_IDS.lfoRate]: [0.05, 8],
+};
+
+function clampMotionValue(paramId: MotionParamId, value: number): number {
+  const [lo, hi] = MOTION_PARAM_RANGES[paramId] ?? [0, 1];
+  const v = Math.max(lo, Math.min(hi, value));
+  // A fractional octave would detune the drone.
+  return paramId === MOTION_PARAM_IDS.octave ? Math.round(v) : v;
+}
+
 const PITCH_CLASSES: readonly PitchClass[] = [
   "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
 ];
@@ -127,8 +144,9 @@ export class SceneRecorder {
 }
 
 /**
- * Validate + normalise a motion payload from a share URL. Drops any
- * out-of-range values, non-finite numbers, or unknown param ids. Caps
+ * Validate + normalise a motion payload from a share URL. Drops
+ * non-finite numbers and unknown param ids, clamps values to each
+ * param's legal range. Caps
  * the array length at the max event count. Always returns a fresh
  * array (or `undefined` for an empty / invalid payload — callers can
  * use that as the "no recording" sentinel).
@@ -149,7 +167,7 @@ export function normalizeMotionEvents(value: unknown): number[] | undefined {
     if (t < 0 || t > MOTION_MAX_DURATION_MS) continue;
     if (t < lastT) continue; // monotonic time only — protects replay loop
     lastT = t;
-    out.push(t, p, v);
+    out.push(t, p, clampMotionValue(p as MotionParamId, v));
   }
   return out.length > 0 ? out : undefined;
 }

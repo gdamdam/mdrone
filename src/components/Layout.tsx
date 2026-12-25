@@ -245,7 +245,8 @@ export function Layout({ engine, startupMode }: LayoutProps) {
     };
     acquire();
     const onVis = () => {
-      if (document.visibilityState === "visible" && !sentinel) acquire();
+      // The browser releases the lock on hide but the sentinel object stays.
+      if (document.visibilityState === "visible" && (!sentinel || sentinel.released)) acquire();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -320,6 +321,7 @@ export function Layout({ engine, startupMode }: LayoutProps) {
     droneViewRef,
     onMixerSync: () => {
       setMixerSyncToken((value) => value + 1);
+      setHeaderVolume(engine.getMasterVolume());
       // A saved scene carries its own SAFE setting — keep the badge honest.
       setHeadphoneSafeState(engine.isHeadphoneSafe());
     },
@@ -680,7 +682,7 @@ export function Layout({ engine, startupMode }: LayoutProps) {
       case "lfoAmount": dv?.applyLivePatch?.({ lfoAmount: norm }, { record }); break;
 
       // Mixer
-      case "volume":  eng?.setMasterVolume?.(norm * 1.5); break;
+      case "volume":  eng?.setMasterVolume?.(norm * 1.5); setHeaderVolume(norm * 1.5); break;
       case "hpf":     eng?.setHpfFreq?.(norm * 60); break;            // 0..60 Hz
       case "eqLow":   { const g = eng?.getEqLow();  if (g) g.gain.value = (norm - 0.5) * 24; } break; // ±12 dB
       case "eqMid":   { const g = eng?.getEqMid();  if (g) g.gain.value = (norm - 0.5) * 24; } break;

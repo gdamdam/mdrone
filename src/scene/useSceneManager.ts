@@ -148,6 +148,7 @@ export function useSceneManager({
   // See the useEffect below that drives the interval.
   const evolveTickRef = useRef(0);
   const evolveLastSeedRef = useRef<number | null>(null);
+  const evolveLastJourneyRef = useRef<string | null>(null);
 
   // Motion recorder + replay machinery. The recorder is a long-lived
   // instance the rest of the app reaches via `recordParam`. Replay
@@ -712,7 +713,7 @@ export function useSceneManager({
   // - if `journey` is set: deterministic walk through authored
   //   arrival → bloom → suspension → dissolve phases (src/journey.ts).
   //   Tick is reset whenever the seed changes (RND / MUT / share-URL
-  //   load) so two visitors with the same URL hear the same journey
+  //   load) or another journey is picked, so two visitors with the same URL hear the same journey
   //   from phase 0.
   // - else if `evolve > 0`: PRNG-perturbed mutate step seeded from
   //   (scene.seed + tick × golden ratio), same URL ⇒ same drift.
@@ -721,9 +722,12 @@ export function useSceneManager({
     const id = window.setInterval(() => {
       const snap = droneViewRef.current?.getSnapshot();
       if (!snap) return;
-      if (evolveLastSeedRef.current !== snap.seed) {
+      // Ticks accumulate while playing even with no journey, so a journey
+      // picked later has to restart the count to begin at its arrival phase.
+      if (evolveLastSeedRef.current !== snap.seed || evolveLastJourneyRef.current !== snap.journey) {
         evolveTickRef.current = 0;
         evolveLastSeedRef.current = snap.seed;
+        evolveLastJourneyRef.current = snap.journey;
       }
       if (!snap.playing) return;
       evolveTickRef.current += 1;

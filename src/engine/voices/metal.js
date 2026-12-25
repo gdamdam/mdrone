@@ -104,6 +104,7 @@ DroneVoiceProcessor.prototype.initMetal = function() {
 DroneVoiceProcessor.prototype.metalProcess = function(L, R, n, freq, drift, amp) {
     const invSr = 1 / sampleRate;
     const twoPi = Math.PI * 2;
+    const nyquist = sampleRate * 0.45;
     const driftDepth = drift * 0.0024; // keep the bowl centered; max ~4 cents walk
     // Hoisted to avoid per-sample closure allocation inside the
     // AudioWorklet callback (Safari/JSC GC hash).
@@ -147,8 +148,13 @@ DroneVoiceProcessor.prototype.metalProcess = function(L, R, n, freq, drift, amp)
         const partialFreq = freq * this.metalRatios[p] * (1 + this.metalDetuneWalks[p]);
         this.metalPhasesL[p] += twoPi * partialFreq * invSr;
         this.metalPhasesR[p] += twoPi * partialFreq * invSr * 1.00018 * this.dichoticMulR;
-        if (this.metalPhasesL[p] > twoPi) this.metalPhasesL[p] -= twoPi;
-        if (this.metalPhasesR[p] > twoPi) this.metalPhasesR[p] -= twoPi;
+        // %= (not -= twoPi): the top modes (ratio 27) can step more than one
+        // cycle per sample at high tonics.
+        if (this.metalPhasesL[p] > twoPi) this.metalPhasesL[p] %= twoPi;
+        if (this.metalPhasesR[p] > twoPi) this.metalPhasesR[p] %= twoPi;
+        // Modes above Nyquist would alias into unrelated tones. Gate only the
+        // output, so phase is current when a mode comes back (see piano.js).
+        if (partialFreq > nyquist) continue;
 
         const beat = 0.94 + 0.06 * Math.sin(this.metalWalkPhases[p]);
         const amp_p = this.metalBaseAmps[p] * this.metalAmpWalks[p] * beat * decayEnv;

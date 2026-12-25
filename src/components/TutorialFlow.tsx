@@ -34,6 +34,19 @@ function isMobileViewport(): boolean {
 
 /** clip-path polygon with a rectangular hole — outer rect clockwise,
  *  inner counter-clockwise so the hole is cut out. */
+/** Bounding box around every visible match — a step can point at several
+ *  controls that share no wrapper (MEDITATE + MIXER). */
+function measureTargets(selector: string): DOMRect | null {
+  const rects = Array.from(document.querySelectorAll(selector), (el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0);
+  if (rects.length === 0) return null;
+  const left = Math.min(...rects.map((r) => r.left));
+  const top = Math.min(...rects.map((r) => r.top));
+  const right = Math.max(...rects.map((r) => r.right));
+  const bottom = Math.max(...rects.map((r) => r.bottom));
+  return new DOMRect(left, top, right - left, bottom - top);
+}
+
 function buildClipPath(rect: DOMRect | null): string | undefined {
   if (!rect) return undefined;
   const vw = window.innerWidth;
@@ -96,8 +109,7 @@ export function TutorialFlow() {
     let cancelled = false;
     const measure = () => {
       if (cancelled) return;
-      const el = document.querySelector(step.selector) as HTMLElement | null;
-      const next = el?.getBoundingClientRect() ?? null;
+      const next = measureTargets(step.selector);
       setRect((prev) => {
         if (!prev && !next) return prev;
         if (prev && next && prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height) {
@@ -162,6 +174,11 @@ export function TutorialFlow() {
   useEffect(() => {
     if (!activeFlow) return;
     const onKey = (e: KeyboardEvent) => {
+      // Enter on a focused card button (Skip / Back) must press that button.
+      if (
+        e.key === "Enter" && e.target instanceof HTMLButtonElement
+        && cardRef.current?.contains(e.target)
+      ) return;
       if (e.key === "Escape") close();
       else if (e.key === "ArrowRight" || e.key === "Enter") { e.preventDefault(); next(); }
       else if (e.key === "ArrowLeft") { e.preventDefault(); prev(); }

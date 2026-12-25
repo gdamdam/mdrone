@@ -168,3 +168,54 @@ describe("dashboard basic auth", () => {
     expect((await worker.fetch(authed("admin", "a"), env, ctx)).status).toBe(401);
   });
 });
+
+describe("/stats counters", () => {
+  const setup = () => {
+    const kv = makeKv();
+    const env = {
+      SHORT: kv, DASHBOARD_USER: "u", DASHBOARD_PASS: "p",
+    } as unknown as Parameters<typeof worker.fetch>[1];
+    const stats = async () => {
+      const res = await worker.fetch(new Request("https://s.mdrone.org/stats", {
+        headers: { Authorization: "Basic " + btoa("u:p") },
+      }), env, ctx);
+      await awaitPending();
+      return await res.json() as {
+        rows: { id: string; shares: number; plays: number }[]; pendingCounters: number;
+      };
+    };
+    return { kv, env, stats };
+  };
+
+  it("reads counters without a KV get per link", async () => {
+    const { kv, env, stats } = setup();
+    await kv.put("u:abc123", VALID_TARGET, { metadata: { createdAt: 1 } });
+    await worker.fetch(post("/track", { id: "abc123" }), env, ctx);
+    await worker.fetch(new Request("https://s.mdrone.org/abc123"), env, ctx);
+    await awaitPending();
+    let gets = 0;
+    const get = kv.get;
+    kv.get = async (key) => { gets++; return get(key); };
+    expect((await stats()).rows).toMatchObject([{ id: "abc123", shares: 1, plays: 1 }]);
+    expect(gets).toBe(0);
+  });
+
+  it("stays under the 1000-operation cap with many old counters, and converts them", async () => {
+    const { kv, stats } = setup();
+    for (let i = 0; i < 700; i++) {
+      const id = String(i).padStart(6, "0");
+      await kv.put(`u:${id}`, VALID_TARGET);
+      await kv.put(`sc:${id}`, "3"); // old format: no metadata
+    }
+    let ops = 0;
+    const { get, put } = kv;
+    kv.get = async (key) => { ops++; return get(key); };
+    kv.put = async (...args) => { ops++; return put(...args); };
+    const first = await stats();
+    expect(ops).toBeLessThan(900);
+    expect(first.pendingCounters).toBe(100);
+    const second = await stats();
+    expect(second.pendingCounters).toBe(0);
+    expect(second.rows.every((r) => r.shares === 3)).toBe(true);
+  });
+});

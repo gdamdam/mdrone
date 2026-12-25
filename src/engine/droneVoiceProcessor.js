@@ -1166,6 +1166,7 @@ DroneVoiceProcessor.prototype.initMetal = function() {
 DroneVoiceProcessor.prototype.metalProcess = function(L, R, n, freq, drift, amp) {
     const invSr = 1 / sampleRate;
     const twoPi = Math.PI * 2;
+    const nyquist = sampleRate * 0.45;
     const driftDepth = drift * 0.0024; // keep the bowl centered; max ~4 cents walk
     // Hoisted to avoid per-sample closure allocation inside the
     // AudioWorklet callback (Safari/JSC GC hash).
@@ -1209,8 +1210,13 @@ DroneVoiceProcessor.prototype.metalProcess = function(L, R, n, freq, drift, amp)
         const partialFreq = freq * this.metalRatios[p] * (1 + this.metalDetuneWalks[p]);
         this.metalPhasesL[p] += twoPi * partialFreq * invSr;
         this.metalPhasesR[p] += twoPi * partialFreq * invSr * 1.00018 * this.dichoticMulR;
-        if (this.metalPhasesL[p] > twoPi) this.metalPhasesL[p] -= twoPi;
-        if (this.metalPhasesR[p] > twoPi) this.metalPhasesR[p] -= twoPi;
+        // %= (not -= twoPi): the top modes (ratio 27) can step more than one
+        // cycle per sample at high tonics.
+        if (this.metalPhasesL[p] > twoPi) this.metalPhasesL[p] %= twoPi;
+        if (this.metalPhasesR[p] > twoPi) this.metalPhasesR[p] %= twoPi;
+        // Modes above Nyquist would alias into unrelated tones. Gate only the
+        // output, so phase is current when a mode comes back (see piano.js).
+        if (partialFreq > nyquist) continue;
 
         const beat = 0.94 + 0.06 * Math.sin(this.metalWalkPhases[p]);
         const amp_p = this.metalBaseAmps[p] * this.metalAmpWalks[p] * beat * decayEnv;
@@ -1412,6 +1418,14 @@ DroneVoiceProcessor.prototype.initPiano = function() {
     this.pianoRestrikePhase = 0;
     this.pianoLfoPhase = this.rng() * Math.PI * 2;
     this.pianoLfoRate = 0.09 + this.rng() * 0.08;
+    // Each partial's detune LFO runs at its own (non-integer) multiple of
+    // the base rate, so it needs its own wrapped phase: scaling the wrapped
+    // base phase instead made the pitch jump at every wrap. Float64 because
+    // the per-sample increment is ~1e-5.
+    this.pianoWobblePhases = new Float64Array(this.pianoN);
+    for (let i = 0; i < this.pianoN; i++) {
+      this.pianoWobblePhases[i] = (this.pianoLfoPhase * (1 + i * 0.13)) % (Math.PI * 2);
+    }
     // Strike transient state — fires once at voice start to give the
     // note an attack. Decays over ~220 ms via exp envelope.
     this.pianoStrikeAge = 0;
@@ -1467,7 +1481,9 @@ DroneVoiceProcessor.prototype.pianoProcess = function(L, R, n, freq, drift, amp)
         this.pianoDecay[p] = Math.max(0.08, this.pianoDecay[p] - this.pianoDecayRates[p]);
         const decayEnv = this.pianoDecay[p] + (1 - this.pianoDecay[p]) * restrike * 0.5;
 
-        const wobble = Math.sin(this.pianoLfoPhase * (1 + p * 0.13)) * detuneDepth;
+        this.pianoWobblePhases[p] += twoPi * this.pianoLfoRate * (1 + p * 0.13) * invSr;
+        if (this.pianoWobblePhases[p] > twoPi) this.pianoWobblePhases[p] -= twoPi;
+        const wobble = Math.sin(this.pianoWobblePhases[p]) * detuneDepth;
         const partialFreq = freq * this.pianoRatios[p] * (1 + wobble);
         this.pianoPhasesL[p] += twoPi * partialFreq * invSr;
         this.pianoPhasesR[p] += twoPi * partialFreq * invSr * (1 + detuneDepth * 0.45) * this.dichoticMulR;
@@ -1659,6 +1675,14 @@ DroneVoiceProcessor.prototype.initAmp = function() {
     }
     this.ampLfoPhase = this.rng() * Math.PI * 2;
     this.ampLfoRate = 0.06 + this.rng() * 0.08;
+    // Each partial's detune LFO runs at its own (non-integer) multiple of
+    // the base rate, so it needs its own wrapped phase: scaling the wrapped
+    // base phase instead made the pitch jump at every wrap. Float64 because
+    // the per-sample increment is ~1e-5.
+    this.ampWobblePhases = new Float64Array(this.ampN);
+    for (let i = 0; i < this.ampN; i++) {
+      this.ampWobblePhases[i] = (this.ampLfoPhase * (1 + i * 0.17)) % (Math.PI * 2);
+    }
     // Cabinet shaper — a proper guitar-cab-style response needs a
     // tighter body resonance (~95 Hz Q≈3), a focused presence peak
     // (~2.8 kHz Q≈5) — the previous broad Q≈1.8 peak smeared into
@@ -1729,7 +1753,9 @@ DroneVoiceProcessor.prototype.ampProcess = function(L, R, n, freq, drift, amp) {
 
       let l = 0, r = 0;
       for (let p = 0; p < this.ampN; p++) {
-        const wobble = Math.sin(this.ampLfoPhase * (1 + p * 0.17)) * detuneDepth;
+        this.ampWobblePhases[p] += twoPi * this.ampLfoRate * (1 + p * 0.17) * invSr;
+        if (this.ampWobblePhases[p] > twoPi) this.ampWobblePhases[p] -= twoPi;
+        const wobble = Math.sin(this.ampWobblePhases[p]) * detuneDepth;
         const partialFreq = freq * (p + 1) * (1 + wobble);
         this.ampPhasesL[p] += twoPi * partialFreq * invSr;
         this.ampPhasesR[p] += twoPi * partialFreq * invSr * (1 + detuneDepth * 0.7) * this.dichoticMulR;

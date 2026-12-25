@@ -132,6 +132,12 @@ describe("normalizeMotionEvents", () => {
     expect(out).toEqual([200, MOTION_PARAM_IDS.air, 0.7]);
   });
 
+  it("clamps values to each param's legal range", () => {
+    const { octave, drift, lfoRate } = MOTION_PARAM_IDS;
+    expect(normalizeMotionEvents([0, octave, 12, 1, octave, 2.4, 2, drift, -3, 3, lfoRate, 500]))
+      .toEqual([0, octave, 6, 1, octave, 2, 2, drift, 0, 3, lfoRate, 8]);
+  });
+
   it("drops events with non-finite values", () => {
     const events = [100, MOTION_PARAM_IDS.drift, NaN, 200, MOTION_PARAM_IDS.air, 0.7];
     const out = normalizeMotionEvents(events);

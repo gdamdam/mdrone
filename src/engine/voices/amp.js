@@ -23,6 +23,14 @@ DroneVoiceProcessor.prototype.initAmp = function() {
     }
     this.ampLfoPhase = this.rng() * Math.PI * 2;
     this.ampLfoRate = 0.06 + this.rng() * 0.08;
+    // Each partial's detune LFO runs at its own (non-integer) multiple of
+    // the base rate, so it needs its own wrapped phase: scaling the wrapped
+    // base phase instead made the pitch jump at every wrap. Float64 because
+    // the per-sample increment is ~1e-5.
+    this.ampWobblePhases = new Float64Array(this.ampN);
+    for (let i = 0; i < this.ampN; i++) {
+      this.ampWobblePhases[i] = (this.ampLfoPhase * (1 + i * 0.17)) % (Math.PI * 2);
+    }
     // Cabinet shaper — a proper guitar-cab-style response needs a
     // tighter body resonance (~95 Hz Q≈3), a focused presence peak
     // (~2.8 kHz Q≈5) — the previous broad Q≈1.8 peak smeared into
@@ -93,7 +101,9 @@ DroneVoiceProcessor.prototype.ampProcess = function(L, R, n, freq, drift, amp) {
 
       let l = 0, r = 0;
       for (let p = 0; p < this.ampN; p++) {
-        const wobble = Math.sin(this.ampLfoPhase * (1 + p * 0.17)) * detuneDepth;
+        this.ampWobblePhases[p] += twoPi * this.ampLfoRate * (1 + p * 0.17) * invSr;
+        if (this.ampWobblePhases[p] > twoPi) this.ampWobblePhases[p] -= twoPi;
+        const wobble = Math.sin(this.ampWobblePhases[p]) * detuneDepth;
         const partialFreq = freq * (p + 1) * (1 + wobble);
         this.ampPhasesL[p] += twoPi * partialFreq * invSr;
         this.ampPhasesR[p] += twoPi * partialFreq * invSr * (1 + detuneDepth * 0.7) * this.dichoticMulR;

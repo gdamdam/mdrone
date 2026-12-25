@@ -26,6 +26,14 @@ DroneVoiceProcessor.prototype.initPiano = function() {
     this.pianoRestrikePhase = 0;
     this.pianoLfoPhase = this.rng() * Math.PI * 2;
     this.pianoLfoRate = 0.09 + this.rng() * 0.08;
+    // Each partial's detune LFO runs at its own (non-integer) multiple of
+    // the base rate, so it needs its own wrapped phase: scaling the wrapped
+    // base phase instead made the pitch jump at every wrap. Float64 because
+    // the per-sample increment is ~1e-5.
+    this.pianoWobblePhases = new Float64Array(this.pianoN);
+    for (let i = 0; i < this.pianoN; i++) {
+      this.pianoWobblePhases[i] = (this.pianoLfoPhase * (1 + i * 0.13)) % (Math.PI * 2);
+    }
     // Strike transient state — fires once at voice start to give the
     // note an attack. Decays over ~220 ms via exp envelope.
     this.pianoStrikeAge = 0;
@@ -81,7 +89,9 @@ DroneVoiceProcessor.prototype.pianoProcess = function(L, R, n, freq, drift, amp)
         this.pianoDecay[p] = Math.max(0.08, this.pianoDecay[p] - this.pianoDecayRates[p]);
         const decayEnv = this.pianoDecay[p] + (1 - this.pianoDecay[p]) * restrike * 0.5;
 
-        const wobble = Math.sin(this.pianoLfoPhase * (1 + p * 0.13)) * detuneDepth;
+        this.pianoWobblePhases[p] += twoPi * this.pianoLfoRate * (1 + p * 0.13) * invSr;
+        if (this.pianoWobblePhases[p] > twoPi) this.pianoWobblePhases[p] -= twoPi;
+        const wobble = Math.sin(this.pianoWobblePhases[p]) * detuneDepth;
         const partialFreq = freq * this.pianoRatios[p] * (1 + wobble);
         this.pianoPhasesL[p] += twoPi * partialFreq * invSr;
         this.pianoPhasesR[p] += twoPi * partialFreq * invSr * (1 + detuneDepth * 0.45) * this.dichoticMulR;

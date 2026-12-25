@@ -15,8 +15,9 @@ permissions:
 jobs:
   deploy:
     name: build + publish to gh-pages
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Pinned like ci.yml: Playwright's --with-deps needs a known image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +43,16 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Same E2E gate as ci.yml — a tag can point at a commit CI never ran on.
+      - name: Drop flaky Microsoft apt repos
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/azure-cli*
+
+      - name: Install Playwright (chromium only)
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E smoke tests
+        run: npm run test:e2e
 
       - name: Publish to gh-pages
         uses: peaceiris/actions-gh-pages@v4

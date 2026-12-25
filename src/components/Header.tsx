@@ -607,6 +607,7 @@ export function Header({
         </button>
         <button
           type="button"
+          data-tutor="views"
           className="header-btn header-btn-random header-btn-meditate-preview"
           onClick={onToggleMeditatePreview}
           title={meditatePreviewOn ? "Hide MEDITATE preview" : "Show MEDITATE preview"}
@@ -622,6 +623,7 @@ export function Header({
             so it doesn't get dimmed with the admin cluster). Sits
             next to MEDITATE in the performance row. */}
         <button
+          data-tutor="views"
           className={
             viewMode === "mixer"
               ? "header-btn header-btn-mixer header-btn-mixer-active"

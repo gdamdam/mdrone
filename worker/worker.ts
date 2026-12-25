@@ -114,11 +114,20 @@ function esc(s: string): string {
  *             the short link or invokes the native share sheet.
  *   pc:{id} — play count, bumped server-side when a non-bot UA loads the
  *             short URL (skipped if `?nc` is present, e.g. dashboard links).
+ *
+ * The count is stored twice: as the value, and as `n` in the key's metadata.
+ * KV list() returns metadata, so stats can read 1000 counters per operation
+ * instead of one — Workers cap KV operations per request (1000), which a
+ * get() per counter would hit at ~500 links.
  */
 
-interface ShortKey { name: string; metadata?: { createdAt?: number } | null }
+interface ShortKey { name: string; metadata?: { createdAt?: number; n?: number } | null }
 
-async function listShortKeys(env: Env, prefix?: string): Promise<ShortKey[]> {
+function putCounter(env: Env, key: string, n: number): Promise<void> {
+  return env.SHORT.put(key, String(n), { metadata: { n } });
+}
+
+async function listShortKeys(env: Env, prefix: string): Promise<ShortKey[]> {
   const out: ShortKey[] = [];
   let cursor: string | undefined;
   do {
@@ -141,7 +150,7 @@ async function handleTrack(request: Request, env: Env, ctx: ExecutionContext): P
     }
     const key = `sc:${id}`;
     const cur = parseInt((await env.SHORT.get(key)) || "0", 10);
-    ctx.waitUntil(env.SHORT.put(key, String(cur + 1)));
+    ctx.waitUntil(putCounter(env, key, cur + 1));
     return new Response(JSON.stringify({ ok: true }), {
       headers: { "Content-Type": "application/json", ...CORS },
     });
@@ -157,31 +166,55 @@ interface StatsPayload {
   rows: StatRow[];
   totals: { shares: number; plays: number };
   count: number;
+  /** Old-format counters not read this time (shown as 0). Reaches 0 after
+   *  a few loads, as each load converts a batch. */
+  pendingCounters: number;
 }
 
-async function collectStats(env: Env): Promise<StatsPayload> {
-  const keys = await listShortKeys(env);
-  const createdById = new Map<string, number | null>();
-  for (const k of keys) {
-    if (k.name.startsWith("u:")) {
-      const id = k.name.slice(2);
-      const ts = k.metadata?.createdAt;
-      createdById.set(id, typeof ts === "number" ? ts : null);
-    }
+// Counters written before `n` was kept in metadata need a get() each. Both
+// caps together stay well inside the 1000 operations/request limit; the write
+// cap also spares the daily KV write quota that /shorten depends on.
+const LEGACY_READ_MAX = 600;
+const LEGACY_CONVERT_MAX = 100;
+
+async function collectStats(env: Env, ctx: ExecutionContext): Promise<StatsPayload> {
+  const [links, shareKeys, playKeys] = await Promise.all([
+    listShortKeys(env, "u:"),
+    listShortKeys(env, "sc:"),
+    listShortKeys(env, "pc:"),
+  ]);
+
+  const ids = new Set(links.map((k) => k.name.slice(2)));
+  const counts = new Map<string, number>();
+  const legacy: string[] = [];
+  for (const k of [...shareKeys, ...playKeys]) {
+    if (!ids.has(k.name.slice(3))) continue; // /track accepts unknown ids
+    const n = k.metadata?.n;
+    if (typeof n === "number") counts.set(k.name, n);
+    else legacy.push(k.name);
   }
-  const rows = await Promise.all([...createdById.keys()].map(async (id) => {
-    const [shares, plays] = await Promise.all([
-      env.SHORT.get(`sc:${id}`).then((v) => parseInt(v || "0", 10)),
-      env.SHORT.get(`pc:${id}`).then((v) => parseInt(v || "0", 10)),
-    ]);
-    return { id, shares, plays, createdAt: createdById.get(id) ?? null };
+  await Promise.all(legacy.slice(0, LEGACY_READ_MAX).map(async (key, i) => {
+    const n = parseInt((await env.SHORT.get(key)) || "0", 10) || 0;
+    counts.set(key, n);
+    if (i < LEGACY_CONVERT_MAX) ctx.waitUntil(putCounter(env, key, n));
   }));
+
+  const rows = links.map((k) => {
+    const id = k.name.slice(2);
+    const ts = k.metadata?.createdAt;
+    return {
+      id,
+      shares: counts.get(`sc:${id}`) ?? 0,
+      plays: counts.get(`pc:${id}`) ?? 0,
+      createdAt: typeof ts === "number" ? ts : null,
+    };
+  });
   rows.sort((a, b) => (b.shares + b.plays) - (a.shares + a.plays));
   const totals = rows.reduce(
     (t, r) => ({ shares: t.shares + r.shares, plays: t.plays + r.plays }),
     { shares: 0, plays: 0 },
   );
-  return { rows, totals, count: rows.length };
+  return { rows, totals, count: rows.length, pendingCounters: Math.max(0, legacy.length - LEGACY_READ_MAX) };
 }
 
 function requireBasicAuth(request: Request, env: Env): Response | null {
@@ -208,9 +241,9 @@ function requireBasicAuth(request: Request, env: Env): Response | null {
   });
 }
 
-async function handleStats(env: Env): Promise<Response> {
+async function handleStats(env: Env, ctx: ExecutionContext): Promise<Response> {
   try {
-    const data = await collectStats(env);
+    const data = await collectStats(env, ctx);
     return new Response(JSON.stringify(data, null, 2), {
       headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...CORS },
     });
@@ -271,10 +304,10 @@ const DASHBOARD_SCRIPT = `<script>
 })();
 </script>`;
 
-async function handleDashboard(env: Env): Promise<Response> {
+async function handleDashboard(env: Env, ctx: ExecutionContext): Promise<Response> {
   let data: StatsPayload;
   try {
-    data = await collectStats(env);
+    data = await collectStats(env, ctx);
   } catch (e) {
     const msg = e instanceof Error ? e.message : "unknown";
     return new Response(`Stats error: ${esc(msg)}`, { status: 500 });
@@ -303,6 +336,9 @@ async function handleDashboard(env: Env): Promise<Response> {
 </head><body>
 <h1>mdrone share stats</h1>
 <p class="sub">v${VERSION} · counters from KV namespace SHORT</p>
+${data.pendingCounters > 0
+  ? `<p class="sub">${data.pendingCounters} older counters not read yet and shown as 0 — reload to convert more.</p>`
+  : ""}
 <div class="cards">
   <div class="card"><div class="num">${data.count}</div><div class="label">Shared</div></div>
   <div class="card"><div class="num">${data.totals.plays}</div><div class="label">Plays</div></div>
@@ -434,13 +470,13 @@ async function handleRequest(
   if (url.pathname === "/stats" && request.method === "GET") {
     const unauthorized = requireBasicAuth(request, env);
     if (unauthorized) return unauthorized;
-    return handleStats(env);
+    return handleStats(env, ctx);
   }
 
   if (url.pathname === "/mddashboard" && request.method === "GET") {
     const unauthorized = requireBasicAuth(request, env);
     if (unauthorized) return unauthorized;
-    return handleDashboard(env);
+    return handleDashboard(env, ctx);
   }
 
   // Short-URL lookup — must come before the `/` + no-payload root handler
@@ -455,7 +491,7 @@ async function handleRequest(
       if (!BOT_RE.test(ua) && !url.searchParams.has("nc")) {
         const key = `pc:${firstSegment}`;
         const cur = parseInt((await env.SHORT.get(key)) || "0", 10);
-        ctx.waitUntil(env.SHORT.put(key, String(cur + 1)));
+        ctx.waitUntil(putCounter(env, key, cur + 1));
       }
       return Response.redirect(dest, 302);
     }

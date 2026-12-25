@@ -139,7 +139,8 @@ export function MeditateView({
     };
     acquire();
     const onVis = () => {
-      if (document.visibilityState === "visible" && !sentinel) acquire();
+      // The browser releases the lock on hide but the sentinel object stays.
+      if (document.visibilityState === "visible" && (!sentinel || sentinel.released)) acquire();
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
