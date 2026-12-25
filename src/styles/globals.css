@@ -19,6 +19,8 @@
      palettes override both (see "Flat palettes" at the end). */
   --on-accent: #160c06;
   --glow: var(--preview);
+  /* Empty part of a slider — must stay visible on panel and cell. */
+  --slider-track: color-mix(in srgb, var(--text) 18%, var(--bg-cell));
 }
 
 html, body {
@@ -50,7 +52,9 @@ button:disabled {
   opacity: 0.5;
 }
 
-input[type="range"] {
+/* :where() keeps this reset at zero specificity. As a plain selector it
+   outranked the single-class slider styles and hid all their tracks. */
+:where(input[type="range"]) {
   -webkit-appearance: none;
   appearance: none;
   background: transparent;
@@ -1231,7 +1235,7 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
   height: 4px;
   -webkit-appearance: none;
   appearance: none;
-  background: var(--bg-cell);
+  background: var(--slider-track);
   border: 1px solid var(--border);
   border-radius: 2px;
   outline: none;
@@ -3497,7 +3501,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
   height: 100%;
   margin: 0;
   padding: 0;
-  background: var(--bg-cell);
+  background: var(--slider-track);
   border-radius: 3px;
   outline: none;
   cursor: pointer;
@@ -4226,7 +4230,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   flex: 1;
   height: 4px;
   min-width: 0;
-  background: var(--bg-cell);
+  background: var(--slider-track);
   border-radius: 3px;
   outline: none;
 }
@@ -4547,14 +4551,14 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   appearance: none;
   height: 6px;
   /* Filled track — accent from 0 up to --fill (set per-slider from JSX).
-     Fills on the left (played area), empty bg-cell on the right. Reads
+     Fills on the left (played area), empty track on the right. Reads
      at a glance as a level bar rather than "where is the thumb?" */
   background: linear-gradient(
     to right,
     color-mix(in srgb, var(--preview) 55%, transparent) 0%,
     color-mix(in srgb, var(--preview) 55%, transparent) var(--fill, 0%),
-    var(--bg-cell) var(--fill, 0%),
-    var(--bg-cell) 100%
+    var(--slider-track) var(--fill, 0%),
+    var(--slider-track) 100%
   );
   border-radius: 3px;
   outline: none;
@@ -5075,7 +5079,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   flex: 1;
   height: 4px;
   min-width: 0;
-  background: var(--bg-cell);
+  background: var(--slider-track);
   border-radius: 3px;
   outline: none;
   -webkit-appearance: none;
@@ -5594,7 +5598,7 @@ input.share-modal-url:focus {
   -webkit-appearance: none;
   appearance: none;
   height: 4px;
-  background: var(--bg-cell);
+  background: var(--slider-track);
   border-radius: 2px;
   outline: none;
 }
@@ -6687,7 +6691,7 @@ input.share-modal-url:focus {
 .entrain-cents-slider {
   flex: 1;
   height: 6px;
-  background: var(--bg-cell);
+  background: var(--slider-track);
   border-radius: 3px;
   outline: none;
 }

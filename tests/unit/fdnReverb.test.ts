@@ -258,3 +258,33 @@ describe("fx-fdn-reverb energy ballpark vs old implementation", () => {
     expect(Math.abs(dB)).toBeLessThan(2);
   });
 });
+
+describe("fx-fdn-reverb size changes", () => {
+  it("glides the delay lines instead of stepping them every block", () => {
+    // Steady tone in, size swept the way setHallSize() smooths it. A
+    // per-block jump in the read position is a waveform discontinuity,
+    // i.e. a spike in the 2nd difference right at the block edge.
+    const p = makeFdn(1234);
+    let phase = 0;
+    const tone = (inL: Float32Array, inR: Float32Array) => {
+      for (let i = 0; i < BLOCK; i++) {
+        inL[i] = inR[i] = 0.5 * Math.sin(phase);
+        phase += (2 * Math.PI * 220) / SR;
+      }
+    };
+    render(p, params(0.45, 0.55, 0.84), SR / BLOCK, tone);
+    let size = 0.45;
+    const out: number[] = [];
+    for (let b = 0; b < 150; b++) {
+      size += (1.2 - size) * (1 - Math.exp(-BLOCK / SR / 0.1));
+      out.push(...render(p, params(size, 0.55, 0.84), 1, tone).L);
+    }
+    let edge = 0, edgeN = 0, inside = 0, insideN = 0;
+    for (let i = 2; i < out.length; i++) {
+      const d2 = Math.abs(out[i] - 2 * out[i - 1] + out[i - 2]);
+      if (i % BLOCK < 2) { edge += d2; edgeN++; } else { inside += d2; insideN++; }
+    }
+    const ratio = (edge / edgeN) / (inside / insideN);
+    expect(ratio).toBeLessThan(2);
+  });
+});

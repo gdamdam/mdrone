@@ -1404,7 +1404,8 @@ class FdnReverbProcessor extends AudioWorkletProcessor {
         buf: new Float32Array(bufLen), idx: 0, base,
         lp: 0,                                     // damping LP state
         depth, phase, inc: (Math.PI * 2 * rateHz) / sampleRate,
-        cur: base, g: 0, modStart: 0, modSlope: 0, // per-block values
+        cur: 0, curStart: 0, curSlope: 0,          // delay; cur 0 = not set yet
+        g: 0, modStart: 0, modSlope: 0,            // per-block values
       });
     }
     this.meanBase = meanBase / N;
@@ -1484,7 +1485,12 @@ class FdnReverbProcessor extends AudioWorkletProcessor {
     const meanDelaySec = (this.meanBase * sizeMul) / sampleRate;
     for (const l of this.lines) {
       const maxDelay = l.buf.length - 3 - l.depth;
-      l.cur = Math.min(maxDelay, Math.max(4, l.base * sizeMul));
+      const target = Math.min(maxDelay, Math.max(4, l.base * sizeMul));
+      // Ramp from last block's length: jumping the read position once
+      // per block is a click train (zipper noise) while SIZE moves.
+      l.curStart = l.cur || target;
+      l.curSlope = (target - l.curStart) / n;
+      l.cur = target;
       // g_k = 10^(−3·D_k/T60) with T60 = 3·meanDelay/−log10(decay)
       // ≡ decay^(D_k/meanDelay) — exact, no log/pow chain needed.
       l.g = decay <= 0 ? 0 : Math.pow(decay, (l.cur / sampleRate) / meanDelaySec);
@@ -1531,7 +1537,7 @@ class FdnReverbProcessor extends AudioWorkletProcessor {
       for (let k = 0; k < 8; k++) {
         const l = lines[k];
         const L = l.buf.length;
-        let rp = l.idx - (l.cur + l.modStart + l.modSlope * i);
+        let rp = l.idx - (l.curStart + l.modStart + (l.curSlope + l.modSlope) * i);
         if (rp < 0) rp += L;
         const i0 = rp | 0;
         const frac = rp - i0;
