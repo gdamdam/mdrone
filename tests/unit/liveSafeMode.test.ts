@@ -11,6 +11,7 @@ import { EFFECT_ORDER, type EffectId } from "../../src/engine/FxChain";
 interface FakeAdapter extends LiveSafeAdapter {
   liveSafeLowPower: boolean;
   effects: Record<EffectId, boolean>;
+  /** User/device cap when written; cap in force (with ceiling) when read. */
   voiceMax: number;
   notifications: { msg: string; kind: "info" | "warning" }[];
 }
@@ -23,16 +24,19 @@ function makeAdapter(): FakeAdapter {
   // Plus a non-heavy FX (tape) — should be untouched.
   effects.tape = true;
 
+  let base = 7;
+  let ceiling: number | null = null;
   const a: FakeAdapter = {
     liveSafeLowPower: false,
     effects,
-    voiceMax: 7,
+    get voiceMax() { return Math.min(base, ceiling ?? Infinity); },
+    set voiceMax(n) { base = n; },
     notifications: [],
     setLiveSafeLowPower(on) { a.liveSafeLowPower = on; },
     getEffectStates() { return { ...a.effects }; },
     setEffect(id, on) { a.effects[id] = on; },
     getMaxVoiceLayers() { return a.voiceMax; },
-    setMaxVoiceLayers(n) { a.voiceMax = n; },
+    setVoiceCeiling(n) { ceiling = n; },
     notify(msg, kind) { a.notifications.push({ msg, kind }); },
   };
   return a;

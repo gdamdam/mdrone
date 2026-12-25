@@ -24,6 +24,7 @@ interface FakeAdapter extends AdaptiveAdapter {
   fakeNow: number;
   adaptiveLowPower: boolean;
   effects: Record<EffectId, boolean>;
+  /** User/device cap when written; cap in force (with ceiling) when read. */
   voiceMax: number;
   notifications: { msg: string; kind: "info" | "warning" }[];
 }
@@ -41,17 +42,20 @@ function makeAdapter(): FakeAdapter {
   effects.hall = true;
   effects.plate = true;
 
+  let base = 7;
+  let ceiling: number | null = null;
   const a: FakeAdapter = {
     fakeNow: 0,
     adaptiveLowPower: false,
     effects,
-    voiceMax: 7,
+    get voiceMax() { return Math.min(base, ceiling ?? Infinity); },
+    set voiceMax(n) { base = n; },
     notifications: [],
     setAdaptiveLowPower(on) { a.adaptiveLowPower = on; },
     getEffectStates() { return { ...a.effects }; },
     setEffect(id, on) { a.effects[id] = on; },
     getMaxVoiceLayers() { return a.voiceMax; },
-    setMaxVoiceLayers(n) { a.voiceMax = n; },
+    setVoiceCeiling(n) { ceiling = n; },
     notify(msg, kind) { a.notifications.push({ msg, kind }); },
     now() { return a.fakeNow; },
   };

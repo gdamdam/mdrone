@@ -158,9 +158,10 @@ export class AudioEngine {
     this.adaptiveStability = new AdaptiveStabilityEngine(this.loadMonitor, {
       setAdaptiveLowPower: (on) => this.setAdaptiveLowPower(on),
       getEffectStates: () => this.fxChain.getEffectStates(),
-      setEffect: (id, on) => this.fxChain.setEffect(id, on),
+      // Recovery must not switch a heavy FX back on under LIVE SAFE.
+      setEffect: (id, on) => this.fxChain.setEffect(id, this.liveSafe.admitEffect(id, on)),
       getMaxVoiceLayers: () => this.voiceEngine.getMaxVoiceLayers(),
-      setMaxVoiceLayers: (n) => this.voiceEngine.setMaxVoiceLayers(n),
+      setVoiceCeiling: (n) => this.setVoiceCeiling("adaptive", n),
       notify: (msg, kind) => {
         showNotification(msg, kind);
         if (/under load/i.test(msg)) trackEvent("audio/under-load");
@@ -175,7 +176,7 @@ export class AudioEngine {
       getEffectStates: () => this.fxChain.getEffectStates(),
       setEffect: (id, on) => this.fxChain.setEffect(id, on),
       getMaxVoiceLayers: () => this.voiceEngine.getMaxVoiceLayers(),
-      setMaxVoiceLayers: (n) => this.voiceEngine.setMaxVoiceLayers(n),
+      setVoiceCeiling: (n) => this.setVoiceCeiling("liveSafe", n),
       notify: (msg, kind) => showNotification(msg, kind),
     });
 
@@ -561,8 +562,31 @@ export class AudioEngine {
   /** Maximum active voice layers. On mobile / low-core devices the
    *  default is auto-capped at 4; desktop defaults to 7 (all voices).
    *  See VoiceEngine.detectMaxVoiceLayers. P3 — auto-degrader. */
-  setMaxVoiceLayers(n: number): void { this.voiceEngine.setMaxVoiceLayers(n); }
+  setMaxVoiceLayers(n: number): void {
+    this.userVoiceCap = n;
+    this.applyVoiceCap();
+  }
   getMaxVoiceLayers(): number { return this.voiceEngine.getMaxVoiceLayers(); }
+
+  /** Voice cap = the lowest of the user/device cap and whichever runtime
+   *  ceilings are in force. Kept apart so LIVE SAFE and adaptive
+   *  stability can overlap and end in any order. */
+  private userVoiceCap: number | null = null;
+  private voiceCeilings: { adaptive: number | null; liveSafe: number | null } = {
+    adaptive: null, liveSafe: null,
+  };
+  private setVoiceCeiling(owner: "adaptive" | "liveSafe", n: number | null): void {
+    // First ceiling: whatever is in force now is the device default.
+    this.userVoiceCap ??= this.voiceEngine.getMaxVoiceLayers();
+    this.voiceCeilings[owner] = n;
+    this.applyVoiceCap();
+  }
+  private applyVoiceCap(): void {
+    const { adaptive, liveSafe } = this.voiceCeilings;
+    const cap = Math.min(this.userVoiceCap ?? Infinity, adaptive ?? Infinity, liveSafe ?? Infinity);
+    // Setting the cap rebuilds the voices, so skip no-op changes.
+    if (cap !== this.voiceEngine.getMaxVoiceLayers()) this.voiceEngine.setMaxVoiceLayers(cap);
+  }
 
   getParallelSends(): { plate: number; hall: number; cistern: number } {
     return this.fxChain.getParallelSends();
@@ -700,6 +724,21 @@ export class AudioEngine {
     this.adaptiveStability.noteUserEffectIntent(id);
     this.liveSafe.noteUserEffectIntent(id);
     this.fxChain.setEffect(id, on);
+  }
+
+  /** Effect state coming from a scene or preset load. Unlike setEffect()
+   *  this isn't a deliberate toggle of one effect, so it can't override
+   *  LIVE SAFE or adaptive mitigation: what they hold back stays off and
+   *  comes on when they release it. */
+  setSceneEffect(id: EffectId, on: boolean): void {
+    if (on && !this.liveSafe.admitEffect(id, true)) {
+      // LIVE SAFE owns it now; adaptive recovery has nothing to restore.
+      this.adaptiveStability.noteUserEffectIntent(id);
+      this.fxChain.setEffect(id, false);
+      return;
+    }
+    if (!on) this.liveSafe.admitEffect(id, false);
+    this.fxChain.setEffect(id, this.adaptiveStability.admitEffect(id, on));
   }
 
   isEffect(id: EffectId): boolean { return this.fxChain.isEffect(id); }

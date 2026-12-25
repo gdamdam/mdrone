@@ -82,8 +82,11 @@ test("FxChain setRootFreq: comb flush sequence present and guarded", () => {
 
 test("FxChain setEffect: comb toggle cancels pending retune-flush automation", () => {
   const src = read("src/engine/FxChain.ts");
-  const fn = src.match(/setEffect\s*\([^)]*\)\s*:\s*void\s*\{[\s\S]*?\n\s\s\}/);
-  assert.ok(fn, "setEffect not found");
+  const setEffect = src.match(/setEffect\s*\([^)]*\)\s*:\s*void\s*\{[\s\S]*?\n\s\s\}/);
+  assert.ok(setEffect, "setEffect not found");
+  assert.match(setEffect[0], /this\.applyEffectState\(id\)/, "setEffect should apply the new state");
+  const fn = src.match(/applyEffectState\s*\([^)]*\)\s*:\s*void\s*\{[\s\S]*?\n\s\s\}/);
+  assert.ok(fn, "applyEffectState not found");
   const combBranch = fn[0].match(/else if\s*\(\s*id === "comb"\s*\)\s*\{[\s\S]*?\n\s*}/);
   assert.ok(combBranch, "setEffect comb branch not found");
   assert.match(

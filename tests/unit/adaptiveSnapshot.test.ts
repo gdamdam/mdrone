@@ -56,7 +56,7 @@ describe("snapshot persistence boundary", () => {
       getEffectStates: () => ({ ...liveEffects }),
       setEffect: (id, on) => { liveEffects[id] = on; },
       getMaxVoiceLayers: () => 7,
-      setMaxVoiceLayers: () => {},
+      setVoiceCeiling: () => {},
       notify: () => {},
       now: () => now,
     };
@@ -96,7 +96,7 @@ describe("snapshot persistence boundary", () => {
       getEffectStates: () => ({ ...liveEffects }),
       setEffect: (id, on) => { liveEffects[id] = on; },
       getMaxVoiceLayers: () => 7,
-      setMaxVoiceLayers: () => {},
+      setVoiceCeiling: () => {},
       notify: () => {},
       now: () => now,
     };

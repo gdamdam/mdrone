@@ -11,6 +11,9 @@
  *   - engages a low-power visual overlay (engine-level, separate from
  *     the user's persisted low-power setting)
  *
+ * Scenes and presets loaded while the mode is on stay inside it: their
+ * heavy FX are held back (see admitEffect) and come on when it ends.
+ *
  * On disable, the controller restores only what it changed and only if
  * the user hasn't re-touched it in the meantime — conservative revert
  * so we never fight a deliberate mid-mode user choice.
@@ -66,8 +69,12 @@ export interface LiveSafeAdapter {
   setLiveSafeLowPower(on: boolean): void;
   getEffectStates(): Record<EffectId, boolean>;
   setEffect(id: EffectId, on: boolean): void;
+  /** Voice cap now in force, all ceilings included. */
   getMaxVoiceLayers(): number;
-  setMaxVoiceLayers(n: number): void;
+  /** This mode's own ceiling, or null for none. The engine applies the
+   *  lowest of the user, adaptive and LIVE SAFE caps, so no controller
+   *  has to save and restore a number another one may have set. */
+  setVoiceCeiling(n: number | null): void;
   notify?(message: string, kind: "info" | "warning"): void;
 }
 
@@ -86,8 +93,8 @@ export class LiveSafeMode {
   private readonly adapter: LiveSafeAdapter;
   private active = false;
 
-  // Saved pre-mode state. null = not currently overriding that knob.
-  private savedVoiceMax: number | null = null;
+  /** Whether the ceiling lowered the cap when the mode came on. */
+  private capLowered = false;
   private suppressedFx: EffectId[] = [];
 
   private readonly listeners = new Set<Listener>();
@@ -101,7 +108,7 @@ export class LiveSafeMode {
   getState(): LiveSafeState {
     return {
       active: this.active,
-      voiceCap: this.savedVoiceMax !== null ? LIVE_SAFE_VOICE_CAP : null,
+      voiceCap: this.capLowered ? LIVE_SAFE_VOICE_CAP : null,
       suppressedFx: [...this.suppressedFx],
     };
   }
@@ -121,13 +128,9 @@ export class LiveSafeMode {
   }
 
   private apply(): void {
-    // Voice cap — clamp to ceiling, never raise. Save the previous cap
-    // so a clean disable restores it.
-    const cap = this.adapter.getMaxVoiceLayers();
-    if (cap > LIVE_SAFE_VOICE_CAP) {
-      this.savedVoiceMax = cap;
-      this.adapter.setMaxVoiceLayers(LIVE_SAFE_VOICE_CAP);
-    }
+    // Voice cap — a ceiling, so it never raises a lower cap.
+    this.capLowered = this.adapter.getMaxVoiceLayers() > LIVE_SAFE_VOICE_CAP;
+    this.adapter.setVoiceCeiling(LIVE_SAFE_VOICE_CAP);
     // Heavy FX — only suppress those currently enabled, so the revert
     // list reflects user intent (won't enable a FX that was off).
     const states = this.adapter.getEffectStates();
@@ -142,15 +145,8 @@ export class LiveSafeMode {
   }
 
   private revert(): void {
-    // Voice cap — only restore if the cap is still where LIVE SAFE put
-    // it. If the user moved it deliberately mid-mode, leave their
-    // value alone.
-    if (this.savedVoiceMax !== null) {
-      if (this.adapter.getMaxVoiceLayers() === LIVE_SAFE_VOICE_CAP) {
-        this.adapter.setMaxVoiceLayers(this.savedVoiceMax);
-      }
-      this.savedVoiceMax = null;
-    }
+    this.capLowered = false;
+    this.adapter.setVoiceCeiling(null);
     // FX — only re-enable those still off (user hasn't toggled mid-mode).
     const states = this.adapter.getEffectStates();
     for (const id of this.suppressedFx) {
@@ -164,6 +160,25 @@ export class LiveSafeMode {
    *  to render the button as ON-but-suppressed instead of OFF. */
   isFxSuppressed(id: EffectId): boolean {
     return this.suppressedFx.includes(id);
+  }
+
+  /** Ask whether an effect change that isn't a direct user toggle (scene
+   *  or preset load, adaptive recovery) may go live. Returns the state to
+   *  apply. A heavy FX being switched on is held back and tracked, so it
+   *  shows as suppressed and comes on when the mode ends. One that is
+   *  already live was turned on by the user mid-mode: leave it. */
+  admitEffect(id: EffectId, on: boolean): boolean {
+    if (!this.active || !LIVE_SAFE_HEAVY_FX.includes(id)) return on;
+    if (!on) {
+      this.noteUserEffectIntent(id);
+      return false;
+    }
+    if (this.adapter.getEffectStates()[id]) return true;
+    if (!this.suppressedFx.includes(id)) {
+      this.suppressedFx.push(id);
+      this.emit();
+    }
+    return false;
   }
 
   /** Inbound half of the user-intent contract (mirrors

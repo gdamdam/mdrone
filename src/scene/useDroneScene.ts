@@ -260,9 +260,10 @@ export function useDroneScene({
     });
   }, [engine]);
 
+  // Preset loads only (the FX buttons use toggleEffect).
   const setEffectEnabled = useCallback((id: EffectId, on: boolean) => {
     dispatch({ type: "setEffect", effectId: id, on });
-    engine?.setEffect(id, on);
+    engine?.setSceneEffect(id, on);
     if (!on) muteParallelIfApplicable(id);
   }, [engine, muteParallelIfApplicable]);
 
@@ -718,7 +719,7 @@ export function useDroneScene({
       engine.applyDroneScene(snapshot.voiceLayers, snapshot.voiceLevels, nextIntervals);
     }
     for (const id of Object.keys(snapshot.effects) as EffectId[]) {
-      engine.setEffect(id, snapshot.effects[id]);
+      engine.setSceneEffect(id, snapshot.effects[id]);
     }
     engine.setDrift(snapshot.drift);
     engine.setAir(snapshot.air);

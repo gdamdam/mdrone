@@ -57,8 +57,11 @@ export interface AdaptiveAdapter {
   setAdaptiveLowPower(on: boolean): void;
   getEffectStates(): Record<EffectId, boolean>;
   setEffect(id: EffectId, on: boolean): void;
+  /** Voice cap now in force, all ceilings included. */
   getMaxVoiceLayers(): number;
-  setMaxVoiceLayers(n: number): void;
+  /** This controller's own ceiling, or null for none (the engine applies
+   *  the lowest of the user, adaptive and LIVE SAFE caps). */
+  setVoiceCeiling(n: number | null): void;
   notify(message: string, kind: "info" | "warning"): void;
   now(): number;
 }
@@ -113,7 +116,7 @@ export class AdaptiveStabilityEngine {
   private adaptiveLowPower = false;
   private bypassedFx: EffectId[] = [];
   private bypassedFxSet: Set<EffectId> = new Set();
-  private savedVoiceMax: number | null = null;
+  private voiceCeiling: number | null = null;
 
   /** Suppresses the immediate "Audio recovered" toast on first init when
    *  there has been no mitigation. */
@@ -260,7 +263,7 @@ export class AdaptiveStabilityEngine {
    *  subsequent steps drop by 1, never below minVoiceCap. */
   private nextVoiceCap(current: number): number {
     const floor = this.opts.minVoiceCap;
-    if (this.savedVoiceMax === null) {
+    if (this.voiceCeiling === null) {
       // First entry into stage 3.
       return Math.max(floor, Math.min(current - 1, this.opts.voiceCapInitialCeiling));
     }
@@ -273,22 +276,19 @@ export class AdaptiveStabilityEngine {
   }
 
   /** Step the voice cap one progressive notch toward the floor. Returns
-   *  true if the cap actually changed. Saves the original cap on first
-   *  call so recovery can restore it in one shot. */
+   *  true if the cap actually changed. */
   private stepVoiceCap(): boolean {
     const current = this.adapter.getMaxVoiceLayers();
     const target = this.nextVoiceCap(current);
     if (target >= current) return false;
-    if (this.savedVoiceMax === null) this.savedVoiceMax = current;
-    this.adapter.setMaxVoiceLayers(target);
+    this.voiceCeiling = target;
+    this.adapter.setVoiceCeiling(target);
     return true;
   }
 
   private revertStage3(): void {
-    if (this.savedVoiceMax !== null) {
-      this.adapter.setMaxVoiceLayers(this.savedVoiceMax);
-      this.savedVoiceMax = null;
-    }
+    this.voiceCeiling = null;
+    this.adapter.setVoiceCeiling(null);
   }
 
   getState(): AdaptiveStabilityState {
@@ -296,9 +296,7 @@ export class AdaptiveStabilityEngine {
       stage: this.stage,
       lowPower: this.adaptiveLowPower,
       bypassedFx: [...this.bypassedFx],
-      voiceCap: this.savedVoiceMax !== null
-        ? this.adapter.getMaxVoiceLayers()
-        : null,
+      voiceCap: this.voiceCeiling,
     };
   }
 
@@ -307,6 +305,15 @@ export class AdaptiveStabilityEngine {
    *  to compose getUserEffectStates() without exposing internal state. */
   isFxSuppressed(id: EffectId): boolean {
     return this.bypassedFxSet.has(id);
+  }
+
+  /** A scene or preset load asking for an effect's state. Returns the
+   *  state to apply: an FX this controller is suppressing stays off, and
+   *  is still restored on recovery if the new scene wants it. */
+  admitEffect(id: EffectId, on: boolean): boolean {
+    if (!this.bypassedFxSet.has(id)) return on;
+    if (!on) this.noteUserEffectIntent(id);
+    return false;
   }
 
   /** Inbound half of the user-intent contract (isFxSuppressed is the
