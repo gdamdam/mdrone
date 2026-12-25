@@ -135,7 +135,7 @@
 
 .tutorial-btn-primary {
   background: var(--preview);
-  color: #1a0f08;
+  color: var(--on-accent);
   border-color: var(--preview);
   font-weight: 700;
 }
@@ -383,7 +383,7 @@
   height: 16px;
   border-radius: 50%;
   background: var(--preview);
-  color: #1a0f08;
+  color: var(--on-accent);
   font-weight: 900;
   font-size: 11px;
 }

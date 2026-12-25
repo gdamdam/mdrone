@@ -267,7 +267,7 @@ function ReferenceTab() {
             mpump bridge
           </a>{" "}(tiny local helper).
         </li>
-        <li><strong>Palette</strong> — Settings → APPEARANCE. Three warm dark themes (Ember · Copper · Dusk) + one light (Parchment) for bright rooms.</li>
+        <li><strong>Palette</strong> — Settings → APPEARANCE. Two dark themes (Ember · Hammertone) + two light (Tape Machine · Saffron) for bright rooms.</li>
       </ul>
 
       <div className="fx-modal-divider" />

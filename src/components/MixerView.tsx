@@ -239,7 +239,7 @@ export function MixerView({ engine, volume: volumeProp, onVolumeChange, headphon
             className="mixer-limiter-btn"
             style={{
               background: hpfOn ? "var(--preview)" : "var(--bg)",
-              color: hpfOn ? "#000" : "var(--text-dim)",
+              color: hpfOn ? "var(--on-accent)" : "var(--text-dim)",
               borderColor: hpfOn ? "var(--preview)" : "var(--border)",
             }}
           >
@@ -274,7 +274,7 @@ export function MixerView({ engine, volume: volumeProp, onVolumeChange, headphon
             className="mixer-limiter-btn"
             style={{
               background: limiterOn ? "var(--preview)" : "var(--bg)",
-              color: limiterOn ? "#000" : "var(--text-dim)",
+              color: limiterOn ? "var(--on-accent)" : "var(--text-dim)",
               borderColor: limiterOn ? "var(--preview)" : "var(--border)",
             }}
           >
@@ -294,7 +294,7 @@ export function MixerView({ engine, volume: volumeProp, onVolumeChange, headphon
             className="mixer-limiter-btn"
             style={{
               background: mudTrim ? "var(--preview)" : "var(--bg)",
-              color: mudTrim ? "#000" : "var(--text-dim)",
+              color: mudTrim ? "var(--on-accent)" : "var(--text-dim)",
               borderColor: mudTrim ? "var(--preview)" : "var(--border)",
             }}
           >
@@ -362,7 +362,7 @@ export function MixerView({ engine, volume: volumeProp, onVolumeChange, headphon
             className="mixer-limiter-btn"
             style={{
               background: headphoneSafe ? "var(--preview)" : "var(--bg)",
-              color: headphoneSafe ? "#000" : "var(--text-dim)",
+              color: headphoneSafe ? "var(--on-accent)" : "var(--text-dim)",
               borderColor: headphoneSafe ? "var(--preview)" : "var(--border)",
             }}
           >

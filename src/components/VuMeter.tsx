@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { getActivePalette } from "../themes";
 
 /** Tiny stereo peak meter driven by a shared master AnalyserNode.
  *  Canvas-based so it refreshes without causing React rerenders. */
@@ -84,27 +85,34 @@ export function VuMeter({
       // toward both edges simultaneously.
       const halfW = cx * level;
 
-      // Gradient: centre warm → edge hot → clip red
+      // Gradient: centre warm → edge hot → clip red. Palettes with their
+      // own meter colour use it flat, with the accent marking clip.
+      const { meter, preview } = getActivePalette();
+      const cLow = meter ?? "#d06a24";
+      const cMid = meter ?? "#e59443";
+      const cHot = meter ?? "#ffcc55";
+      const cPeak = meter ?? "#ffe6a8";
+      const cClip = meter ? preview : "#ff4040";
       const gradR = ctx.createLinearGradient(cx, 0, W, 0);
-      gradR.addColorStop(0, "#d06a24");
-      gradR.addColorStop(0.7, "#e59443");
-      gradR.addColorStop(0.9, "#ffcc55");
-      gradR.addColorStop(1, "#ff4040");
+      gradR.addColorStop(0, cLow);
+      gradR.addColorStop(0.7, cMid);
+      gradR.addColorStop(0.9, cHot);
+      gradR.addColorStop(1, cClip);
       ctx.fillStyle = gradR;
       ctx.fillRect(cx, 0, halfW, H);
 
       // Mirror to the left
       const gradL = ctx.createLinearGradient(cx, 0, 0, 0);
-      gradL.addColorStop(0, "#d06a24");
-      gradL.addColorStop(0.7, "#e59443");
-      gradL.addColorStop(0.9, "#ffcc55");
-      gradL.addColorStop(1, "#ff4040");
+      gradL.addColorStop(0, cLow);
+      gradL.addColorStop(0.7, cMid);
+      gradL.addColorStop(0.9, cHot);
+      gradL.addColorStop(1, cClip);
       ctx.fillStyle = gradL;
       ctx.fillRect(cx - halfW, 0, halfW, H);
 
       // Peak hold markers — mirrored
       const peakOff = Math.min(cx - 1, Math.floor(cx * peakHold));
-      ctx.fillStyle = "#ffe6a8";
+      ctx.fillStyle = cPeak;
       ctx.fillRect(cx + peakOff, 0, 2, H);
       ctx.fillRect(cx - peakOff - 2, 0, 2, H);
     };

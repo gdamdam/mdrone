@@ -15,6 +15,10 @@
   --text-dim: #9c9080;
   --preview: #ff9d3a;
   --record: #ff4d4d;
+  /* Text/icons on an accent fill, and the accent halo colour. Flat
+     palettes override both (see "Flat palettes" at the end). */
+  --on-accent: #160c06;
+  --glow: var(--preview);
 }
 
 html, body {
@@ -707,8 +711,8 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
      amber halo + tiny tight glow under the lettering. */
   color: color-mix(in srgb, var(--preview) 92%, var(--text));
   text-shadow:
-    0 0 1px color-mix(in srgb, var(--preview) 70%, transparent),
-    0 0 10px color-mix(in srgb, var(--preview) 30%, transparent);
+    0 0 1px color-mix(in srgb, var(--glow) 70%, transparent),
+    0 0 10px color-mix(in srgb, var(--glow) 30%, transparent);
 }
 
 .preset-strip-attr {
@@ -1344,8 +1348,8 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
     ),
     color-mix(in srgb, var(--preview) 4%, #060604);
   box-shadow:
-    inset 0 0 10px color-mix(in srgb, var(--preview) 8%, transparent),
-    0 0 4px color-mix(in srgb, var(--preview) 6%, transparent);
+    inset 0 0 10px color-mix(in srgb, var(--glow) 8%, transparent),
+    0 0 4px color-mix(in srgb, var(--glow) 6%, transparent);
   padding: 5px 8px;
   contain: paint;
   /* Now a <button>: kill default chrome so the marquee styling stays. */
@@ -1394,9 +1398,9 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
   text-transform: uppercase;
   opacity: 0.9;
   text-shadow:
-    0 0 2px var(--preview),
-    0 0 6px color-mix(in srgb, var(--preview) 50%, transparent),
-    0 0 12px color-mix(in srgb, var(--preview) 20%, transparent);
+    0 0 2px var(--glow),
+    0 0 6px color-mix(in srgb, var(--glow) 50%, transparent),
+    0 0 12px color-mix(in srgb, var(--glow) 20%, transparent);
   -webkit-font-smoothing: none;
   -moz-osx-font-smoothing: unset;
   animation: header-marquee 12s linear infinite;
@@ -1487,7 +1491,7 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
 .header-kbd-btn-active {
   background: var(--preview);
   border-color: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
 }
 /* PLAY-mode octave register readout (8VA +1 …). A click resets it to
    the tonic octave; Z/X shift it. Compact, monospace-ish chip. */
@@ -1537,7 +1541,7 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
 .title-sigil:hover {
   opacity: 1;
   transform: rotate(-4deg) scale(1.06);
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--preview) 55%, transparent));
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--glow) 55%, transparent));
 }
 .title-sigil:focus-visible {
   outline: 1px dashed color-mix(in srgb, var(--preview) 60%, transparent);
@@ -1566,9 +1570,9 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
      rAF wobble that imperceptibly translates the element on every
      frame. Dimmed down with .header-holding when HOLD is armed. */
   text-shadow:
-    0 0 1px color-mix(in srgb, var(--preview) 80%, transparent),
-    0 0 8px color-mix(in srgb, var(--preview) 32%, transparent),
-    0 0 16px color-mix(in srgb, var(--preview) 14%, transparent);
+    0 0 1px color-mix(in srgb, var(--glow) 80%, transparent),
+    0 0 8px color-mix(in srgb, var(--glow) 32%, transparent),
+    0 0 16px color-mix(in srgb, var(--glow) 14%, transparent);
 }
 /* Wordmark brightness is now driven by the analyser via the rAF in
    Header.tsx (filter: brightness(0.78..1.0) tracking RMS), so the
@@ -1724,12 +1728,12 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
   border-color: var(--preview);
   font-size: 7px;
   font-weight: 900;
-  color: #160c06;
+  color: var(--on-accent);
   display: flex;
   align-items: flex-end;
   justify-content: center;
   padding-bottom: 1px;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--preview) 40%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--glow) 40%, transparent);
 }
 
 .tonic-key-black.tonic-key-active {
@@ -1891,7 +1895,7 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
 
 .header-btn-midi-on {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
 }
 
@@ -2095,7 +2099,7 @@ button, .header, .mixer-strips, .view-toggle, .tonic-wheel, .scale-grid {
 
 .header-btn-midi-learn-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
   animation: midi-learn-btn-pulse 1.6s ease-in-out infinite;
 }
@@ -2140,7 +2144,7 @@ body.midi-learn-on [data-midi-id][data-midi-cc]::after {
   padding: 1px 5px;
   font: 600 9px / 1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
   letter-spacing: 0.04em;
-  color: #160c06;
+  color: var(--on-accent);
   background: var(--preview);
   border-radius: 3px;
   pointer-events: none;
@@ -2302,7 +2306,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 }
 .midi-cc-btn:hover .midi-cc-btn-remove { opacity: 1; }
 .midi-cc-btn-remove:hover {
-  color: #160c06;
+  color: var(--on-accent);
   background: var(--preview);
   border-color: var(--preview);
 }
@@ -2312,8 +2316,8 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
   animation: midi-learn-pulse 1s ease-in-out infinite alternate;
 }
 @keyframes midi-learn-pulse {
-  0%   { box-shadow: 0 0 4px color-mix(in srgb, var(--preview) 30%, transparent); }
-  100% { box-shadow: 0 0 12px color-mix(in srgb, var(--preview) 50%, transparent); }
+  0%   { box-shadow: 0 0 4px color-mix(in srgb, var(--glow) 30%, transparent); }
+  100% { box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 50%, transparent); }
 }
 .midi-cc-target {
   font-size: 10px;
@@ -2424,7 +2428,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
   transition: color 0.12s, background 0.12s;
 }
 .midi-cc-chip-x:hover {
-  color: #160c06;
+  color: var(--on-accent);
   background: var(--preview);
 }
 
@@ -2724,7 +2728,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
   border: 1px solid color-mix(in srgb, var(--preview) 35%, var(--border));
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55),
-              0 0 20px color-mix(in srgb, var(--preview) 18%, transparent);
+              0 0 20px color-mix(in srgb, var(--glow) 18%, transparent);
   outline: none;
 }
 .dropdown-select-option {
@@ -2842,7 +2846,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
   background: color-mix(in srgb, var(--preview) 10%, var(--bg-cell));
   color: var(--text);
   border: 1px solid color-mix(in srgb, var(--preview) 35%, var(--border));
-  box-shadow: 0 0 12px color-mix(in srgb, var(--preview) 16%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 16%, transparent);
 }
 
 .header-hold-btn:hover {
@@ -2875,10 +2879,10 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
     var(--preview) 55%,
     color-mix(in srgb, var(--preview) 86%, #1a0d05) 100%
   );
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
   box-shadow:
-    0 0 22px color-mix(in srgb, var(--preview) 50%, transparent),
+    0 0 22px color-mix(in srgb, var(--glow) 50%, transparent),
     inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent),
     inset 0 -2px 6px color-mix(in srgb, #1a0d05 35%, transparent);
 }
@@ -2913,7 +2917,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 
 .view-btn-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
 }
 
 /* Active state for the MIXER toggle button in the header (sits next
@@ -2922,7 +2926,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 .header-btn-mixer-active {
   background: var(--preview);
   border-color: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
 }
 
 /* MEDITATE toggle — quiet/off state. Plain dark cell (matches the
@@ -3036,14 +3040,14 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
   letter-spacing: 0.8px;
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--preview) 18%, transparent),
-    0 0 14px color-mix(in srgb, var(--preview) 20%, transparent);
+    0 0 14px color-mix(in srgb, var(--glow) 20%, transparent);
 }
 
 .header-btn-random:hover {
   border-color: color-mix(in srgb, var(--preview) 86%, white);
   box-shadow:
     0 0 0 1px color-mix(in srgb, var(--preview) 24%, transparent),
-    0 0 24px color-mix(in srgb, var(--preview) 34%, transparent);
+    0 0 24px color-mix(in srgb, var(--glow) 34%, transparent);
   filter: brightness(1.06);
 }
 
@@ -3179,7 +3183,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
  * into the running bundle. Tap anywhere on the text to reload. */
 .update-banner {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3205,7 +3209,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 .update-banner-close {
   background: none;
   border: none;
-  color: #160c06;
+  color: var(--on-accent);
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
@@ -3344,7 +3348,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 }
 @keyframes drone-pulse-breathe {
   0%, 100% { transform: scale(1); opacity: 0.55; box-shadow: 0 0 0 0 color-mix(in srgb, var(--preview) 45%, transparent); }
-  50% { transform: scale(1.35); opacity: 1; box-shadow: 0 0 7px 2px color-mix(in srgb, var(--preview) 35%, transparent); }
+  50% { transform: scale(1.35); opacity: 1; box-shadow: 0 0 7px 2px color-mix(in srgb, var(--glow) 35%, transparent); }
 }
 
 /* ── DroneView layout ──────────────────────────────────────────────── */
@@ -3378,7 +3382,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
   border-color: color-mix(in srgb, var(--preview) 22%, var(--border));
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--preview) 28%, transparent),
-    inset 0 0 24px color-mix(in srgb, var(--preview) 5%, transparent);
+    inset 0 0 24px color-mix(in srgb, var(--glow) 5%, transparent);
 }
 
 .preset-vu {
@@ -3644,9 +3648,9 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 
 .tonic-cell-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--preview) 40%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 40%, transparent);
 }
 
 .tonic-meta {
@@ -3703,9 +3707,9 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 
 .play-btn-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
-  box-shadow: 0 0 16px color-mix(in srgb, var(--preview) 45%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--glow) 45%, transparent);
 }
 
 /* MODE tabs — mutually exclusive SCALE / MICROTONAL selector */
@@ -3738,7 +3742,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 .mode-tab-active,
 .mode-tab-active:hover {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
 }
 
@@ -3779,7 +3783,7 @@ body.midi-learn-on .climate-axis[data-midi-cc]::after {
 
 .scale-btn-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
 }
 
@@ -3975,9 +3979,9 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 
 .timbre-btn-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--preview) 40%, transparent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 40%, transparent);
 }
 
 .timbre-btn-icon {
@@ -4009,7 +4013,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
    the active orange tile. */
 .timbre-btn-halo-track {
   fill: none;
-  stroke: color-mix(in srgb, #160c06 35%, transparent);
+  stroke: color-mix(in srgb, var(--on-accent) 35%, transparent);
   stroke-width: 1.6;
   stroke-linecap: round;
 }
@@ -4065,7 +4069,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   opacity: 1;
 }
 .timbre-btn-chip:hover {
-  color: #160c06;
+  color: var(--on-accent);
   background: var(--text);
   border-color: var(--text);
 }
@@ -4287,7 +4291,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 
 .preset-tab-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
 }
 
@@ -4332,7 +4336,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 }
 
 .preset-btn-active .preset-btn-icon {
-  background-color: #160c06;
+  background-color: var(--on-accent);
 }
 
 .preset-btn-meta {
@@ -4367,18 +4371,18 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   );
   border-color: var(--preview);
   box-shadow:
-    0 0 12px color-mix(in srgb, var(--preview) 33%, transparent),
+    0 0 12px color-mix(in srgb, var(--glow) 33%, transparent),
     inset 0 1px 0 color-mix(in srgb, #ffd49a 35%, transparent),
     inset 0 -1px 3px color-mix(in srgb, #1a0d05 22%, transparent);
 }
 
 .preset-btn-active .preset-btn-name,
 .preset-btn-active .preset-btn-attr {
-  color: #160c06;
+  color: var(--on-accent);
 }
 
 .preset-btn-active .preset-btn-name {
-  color: #160c06;
+  color: var(--on-accent);
 }
 
 .preset-btn-active .preset-btn-attr {
@@ -4606,9 +4610,9 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 
 .lfo-shape-btn-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--preview) 35%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--glow) 35%, transparent);
 }
 
 /* ── WEATHER + MACROS — two-column primary row ────────────────── */
@@ -4668,7 +4672,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
    Class is added conditionally and removed on interaction or timeout. */
 .weather-title-intro {
   color: var(--preview);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--preview) 50%, transparent);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--glow) 50%, transparent);
   animation: weather-glow-pulse 1.5s ease-in-out infinite alternate;
 }
 .weather-hint-intro {
@@ -4676,8 +4680,8 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 }
 
 @keyframes weather-glow-pulse {
-  0%   { text-shadow: 0 0 10px color-mix(in srgb, var(--preview) 35%, transparent); }
-  100% { text-shadow: 0 0 18px color-mix(in srgb, var(--preview) 60%, transparent); }
+  0%   { text-shadow: 0 0 10px color-mix(in srgb, var(--glow) 35%, transparent); }
+  100% { text-shadow: 0 0 18px color-mix(in srgb, var(--glow) 60%, transparent); }
 }
 
 /* ── ARRIVE choreography ────────────────────────────────────────────
@@ -4694,7 +4698,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   border: 1px solid color-mix(in srgb, var(--preview) 60%, transparent);
   border-radius: 6px;
   box-shadow:
-    0 0 12px color-mix(in srgb, var(--preview) 22%, transparent),
+    0 0 12px color-mix(in srgb, var(--glow) 22%, transparent),
     inset 0 0 0 1px color-mix(in srgb, var(--preview) 18%, transparent);
   animation: arrive-callout-pulse 2.4s ease-in-out infinite alternate;
 }
@@ -4713,9 +4717,9 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 }
 
 @keyframes arrive-callout-pulse {
-  0%   { box-shadow: 0 0 8px color-mix(in srgb, var(--preview) 12%, transparent),
+  0%   { box-shadow: 0 0 8px color-mix(in srgb, var(--glow) 12%, transparent),
                      inset 0 0 0 1px color-mix(in srgb, var(--preview) 14%, transparent); }
-  100% { box-shadow: 0 0 16px color-mix(in srgb, var(--preview) 28%, transparent),
+  100% { box-shadow: 0 0 16px color-mix(in srgb, var(--glow) 28%, transparent),
                      inset 0 0 0 1px color-mix(in srgb, var(--preview) 24%, transparent); }
 }
 
@@ -4754,7 +4758,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   border-color: color-mix(in srgb, var(--preview) 24%, var(--border));
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--preview) 32%, transparent),
-    inset 0 0 24px color-mix(in srgb, var(--preview) 6%, transparent);
+    inset 0 0 24px color-mix(in srgb, var(--glow) 6%, transparent);
 }
 
 /* Canvas overlay for particle feedback */
@@ -5021,8 +5025,8 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   height: 12px;
   border-radius: 50%;
   background: var(--preview);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--preview) 40%, transparent),
-              0 0 14px color-mix(in srgb, var(--preview) 15%, transparent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--glow) 40%, transparent),
+              0 0 14px color-mix(in srgb, var(--glow) 15%, transparent);
   transform: translate(-50%, 50%);
   pointer-events: none;
 }
@@ -5127,13 +5131,13 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 
 .fx-btn-active {
   background: var(--preview);
-  color: #160c06;
+  color: var(--on-accent);
   border-color: var(--preview);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--preview) 40%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--glow) 40%, transparent);
 }
 
 .fx-btn-active:hover {
-  color: #0a0602;
+  color: var(--on-accent);
 }
 
 /* Adaptive-stability mitigation: user-intended ON, runtime OFF.
@@ -5177,7 +5181,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 }
 .fx-btn-halo-track {
   fill: none;
-  stroke: color-mix(in srgb, #160c06 35%, transparent);
+  stroke: color-mix(in srgb, var(--on-accent) 35%, transparent);
   stroke-width: 1.6;
   stroke-linecap: round;
 }
@@ -5227,7 +5231,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
 }
 
 .fx-btn-active .fx-btn-num {
-  color: #160c06;
+  color: var(--on-accent);
   opacity: 0.9;
 }
 
@@ -5307,7 +5311,7 @@ button.intonation-chip:active { transform: translateY(0.5px); }
   border: 1px solid var(--border);
   border-radius: 14px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6),
-              0 0 60px color-mix(in srgb, var(--preview) 10%, transparent);
+              0 0 60px color-mix(in srgb, var(--glow) 10%, transparent);
   padding: 14px 16px;
 }
 
@@ -5561,11 +5565,12 @@ input.share-modal-url:focus {
   background: color-mix(in srgb, var(--preview) 5%, var(--bg-cell));
 }
 
-.share-style-btn-active {
+.share-style-btn-active,
+.share-style-btn-active:hover {
   background: var(--preview);
   border-color: var(--preview);
-  color: #160c06;
-  box-shadow: 0 0 14px color-mix(in srgb, var(--preview) 38%, transparent);
+  color: var(--on-accent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--glow) 38%, transparent);
 }
 
 .fx-param-row {
@@ -5601,7 +5606,7 @@ input.share-modal-url:focus {
   border-radius: 50%;
   background: var(--preview);
   cursor: pointer;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--preview) 40%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--glow) 40%, transparent);
 }
 
 .fx-param-slider::-moz-range-thumb {
@@ -5736,7 +5741,7 @@ input.share-modal-url:focus {
   opacity: 0.7;
   z-index: 1;
   bottom: var(--centre, 50%);
-  box-shadow: 0 0 6px color-mix(in srgb, var(--preview) 40%, transparent);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--glow) 40%, transparent);
 }
 
 .mixer-strip-fill {
@@ -5937,7 +5942,7 @@ input.share-modal-url:focus {
     right: auto;
     width: 2px;
     height: auto;
-    box-shadow: 0 0 6px color-mix(in srgb, var(--preview) 40%, transparent);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--glow) 40%, transparent);
   }
   /* Native horizontal range input — undo the desktop vertical rules. */
   .mixer-strip-slider {
@@ -6042,7 +6047,7 @@ input.share-modal-url:focus {
 }
 .start-gate-sigil svg { width: 100%; height: 100%; }
 .start-gate-sigil:hover {
-  filter: drop-shadow(0 0 20px color-mix(in srgb, var(--preview) 42%, transparent));
+  filter: drop-shadow(0 0 20px color-mix(in srgb, var(--glow) 42%, transparent));
   transform: scale(1.02);
 }
 .start-gate-sigil:focus-visible {
@@ -6082,7 +6087,7 @@ input.share-modal-url:focus {
   line-height: 1.02;
   font-weight: 800;
   color: var(--preview);
-  text-shadow: 0 0 14px color-mix(in srgb, var(--preview) 22%, transparent);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--glow) 22%, transparent);
   animation: start-logo-pulse 4.2s ease-out infinite, start-logo-vibrate 0.12s linear infinite;
 }
 
@@ -6993,7 +6998,7 @@ input.share-modal-url:focus {
 }
 @keyframes loop-bounce-pulse {
   0%   { box-shadow: 0 0 0 color-mix(in srgb, var(--preview) 0%, transparent); }
-  100% { box-shadow: 0 0 12px color-mix(in srgb, var(--preview) 35%, transparent); }
+  100% { box-shadow: 0 0 12px color-mix(in srgb, var(--glow) 35%, transparent); }
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -7057,4 +7062,43 @@ input.share-modal-url:focus {
   .fx-modal-backdrop {
     animation: none !important;
   }
+}
+
+/* ── Flat palettes ────────────────────────────────────────────────────
+   Palettes with `flat: true` read as painted hardware rather than a
+   glowing screen: no accent halo, no accent-tinted panels, and the
+   surfaces that assume a near-black ground get their own colours.
+   applyPalette() sets the two attributes. */
+:root[data-palette-flat] {
+  --glow: transparent;
+  --lcd-bg: var(--on-accent);
+  --lcd-text: var(--preview);
+  --key-black: var(--on-accent);
+  --key-white: var(--text-dim);
+}
+:root[data-palette-flat][data-palette-light] {
+  --lcd-bg: var(--text);
+  --lcd-text: var(--bg-cell);
+  --key-black: var(--text);
+  --key-white: var(--on-accent);
+}
+:root[data-palette-flat] .panel {
+  background: var(--bg-panel);
+  border-color: var(--border);
+}
+:root[data-palette-flat] .header-display {
+  background: var(--lcd-bg);
+  border-color: var(--border);
+}
+:root[data-palette-flat] .header-display * { color: var(--lcd-text); }
+:root[data-palette-flat] .header-hold-btn-active,
+:root[data-palette-flat] .preset-btn-active {
+  background: var(--preview);
+  box-shadow: none;
+}
+:root[data-palette-flat] .header-hold-btn-active * { color: var(--on-accent); }
+:root[data-palette-flat] .tonic-key:not(.tonic-key-active) { background: var(--key-white); }
+:root[data-palette-flat] .tonic-key-black:not(.tonic-key-active) {
+  background: var(--key-black);
+  border-color: var(--key-black);
 }

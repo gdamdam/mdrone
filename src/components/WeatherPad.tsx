@@ -6,6 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef } from "react";
+import { getActivePalette } from "../themes";
 
 interface WeatherPadProps {
   climateX: number;
@@ -137,6 +138,8 @@ export function WeatherPad({
       }
       const rms = rmsRef.current;
       const active = rms > 0.01;
+      const palette = getActivePalette();
+      const inkOnLight = !palette.dark && palette.flat; // white lines vanish on these grounds
 
       // Motion blur: fade previous frame instead of clearing.
       // destination-out erases at the given alpha, leaving trails.
@@ -192,7 +195,7 @@ export function WeatherPad({
           ctx.globalAlpha = alpha * (0.15 + rms * 0.35);
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillStyle = palette.meter ?? `rgb(${r},${g},${b})`;
           ctx.fill();
         }
       }
@@ -217,7 +220,7 @@ export function WeatherPad({
           if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
         }
         ctx.closePath();
-        const lum = Math.round(160 + cx * 80);
+        const lum = inkOnLight ? 20 : Math.round(160 + cx * 80);
         ctx.strokeStyle = `rgba(${lum},${lum},${lum},${(0.4 + rms * 0.4).toFixed(3)})`;
         ctx.lineWidth = 1.5;
         ctx.stroke();
@@ -225,7 +228,7 @@ export function WeatherPad({
         // Inner steady ring
         ctx.beginPath();
         ctx.arc(cursorPx, cursorPy, baseR * 0.3, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(255,255,255,${(0.15 + rms * 0.2).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(${inkOnLight ? "0,0,0" : "255,255,255"},${(0.15 + rms * 0.2).toFixed(3)})`;
         ctx.lineWidth = 0.8;
         ctx.stroke();
       }
@@ -243,7 +246,7 @@ export function WeatherPad({
         ctx.globalAlpha = a * 0.6;
         ctx.beginPath();
         ctx.arc(tp.x, tp.y, dotR, 0, Math.PI * 2);
-        ctx.fillStyle = "#dcc070";
+        ctx.fillStyle = palette.meter ?? "#dcc070";
         ctx.fill();
       }
       for (let i = trail.length - 1; i >= 0; i--) {
@@ -260,7 +263,7 @@ export function WeatherPad({
   const gradientStyle = {
     background: `radial-gradient(
       circle at ${climateX * 100}% ${(1 - climateY) * 100}%,
-      color-mix(in srgb, var(--preview) ${Math.round(3 + climateX * 5)}%, var(--bg-cell)) 0%,
+      color-mix(in srgb, var(--glow) ${Math.round(3 + climateX * 5)}%, var(--bg-cell)) 0%,
       var(--bg-cell) 20%
     )`,
   };

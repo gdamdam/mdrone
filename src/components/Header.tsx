@@ -12,7 +12,7 @@ import {
   exportCcMap, parseImportedCcMap,
   type MidiTemplates,
 } from "../engine/midiMapping";
-import { PALETTES, applyPalette, loadPaletteId, savePaletteId, type PaletteId } from "../themes";
+import { PALETTES, applyPalette, loadPaletteId, savePaletteId, selectablePalettes, type PaletteId } from "../themes";
 import { loadLabelMode, saveLabelMode, applyLabelMode, type LabelMode } from "../labelMode";
 import { enableLinkBridge, onLinkState, getLinkState, type LinkState } from "../engine/linkBridge";
 import { enableMbusPublish, isMbusPublishEnabled } from "../engine/mbusPublish";
@@ -1235,7 +1235,7 @@ export function Header({
               {settingsTab === "appearance" && (<>
               <div className="fx-modal-section-label">PALETTE</div>
               <div className="share-style-row" role="radiogroup" aria-label="Palette">
-                {PALETTES.map((p) => (
+                {selectablePalettes(paletteId).map((p) => (
                   <button
                     key={p.id}
                     type="button"
