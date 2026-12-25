@@ -2,6 +2,45 @@
 
 All notable changes to mdrone. Generated from git history by `scripts/release.mjs`.
 
+## 1.33.2 — 2026-12-25
+
+- fix: visible slider tracks, click-free Hall/Cistern size (343c636)
+
+## 1.33.1 — 2026-12-25
+
+- fix(engine): LIVE SAFE holds through scene loads and adaptive recovery (f6c5045)
+
+## 1.33.0 — 2026-12-25
+
+- feat(themes): Hammertone, Tape Machine and Saffron palettes (72801be)
+
+## 1.32.12 — 2026-12-25
+
+- fix: second audit batch — shared motion, deploy gate, UI state, voice DSP, worker stats (a119d0c)
+
+## 1.32.11 — 2026-12-25
+
+- fix: audit bugs in FX gates, headphone-safe, motion, mute/solo and UI focus (b751032)
+- ci: pin Playwright workflows to ubuntu-24.04 (366b6f1)
+
+## 1.32.10 — 2026-11-18
+
+- test: add pending-stop lists to hand-built VoiceEngine fixtures (0bf83e8)
+
+## 1.32.9 — 2026-11-18
+
+- fix(tuning): widen custom-degree clamp so non-octave tunings round-trip (a3c9df9)
+
+## 1.32.8 — 2026-11-18
+
+- fix: audit bugs in engine, share-link handling, mbus and worker (06741e5)
+- docs: reorganize README for readability (a1c00af)
+
+## 1.32.7 — 2026-09-27
+
+- chore: ignore brainstorming state and bump to 1.32.7 (ac31863)
+- chore(mbus-client): sync vendored client — minimize receiver jitter buffer (a28eedd)
+
 ## 1.32.5 — 2026-07-22
 
 - fix(tuning): reject malformed Scala tokens instead of parsing to garbage (27fead9)

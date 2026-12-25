@@ -47,7 +47,7 @@
 ## What it does
 
 - **Holds a drone** — pick a tonic and mode, layer voices, leave it on for an hour.
-- **Shapes sound slowly** — six macros, two LFOs (breath + flicker), and an XY WEATHER pad.
+- **Shapes sound slowly** — eleven macros, two LFOs (breath + flicker), and an XY WEATHER pad.
 - **Builds texture** — 8 authored voices and a 15-effect chain (plate, shimmer, freeze, hall, cistern, granular, HALO).
 - **Evolves on its own** — preset morphing, seeded self-evolution, one-shot mutation, 20-minute JOURNEYs, a sympathetic PARTNER voice, gesture replay.
 - **Tunes microtonally** — 26 tunings, a Scale Editor, per-interval detune, one-click ATTUNE.
@@ -62,7 +62,7 @@ One screen, the **DRONE** instrument, in three tiers:
 
 | Tier | Visibility | Contents |
 |---|---|---|
-| **Performance** | always | preset strip, HOLD / tonic / octave, WEATHER pad, six macros |
+| **Performance** | always | preset strip, HOLD / tonic / octave, WEATHER pad, eleven macros |
 | **EDIT** | one tap | voice toggles + level sliders, FX bar |
 | **ADVANCED** | one tap | tuning, Scale Editor, LFOs, fine detune, entrain |
 
@@ -71,6 +71,8 @@ Two surfaces slide in on demand: **◉ MEDITATE** (inline visualizer, tap to go 
 The header also holds **⤓** EXPORT AUDIO, **◆** SESSION, **?** help, and **⚙** settings. **VOL** shows an `· HP` badge when headphone-safe is on.
 
 In EDIT, each active voice tile shows a level halo, an RMS strip, and hover **M / S** chips (mute / solo). Effect tiles show a dot when AMOUNT has been changed from default.
+
+Four palettes in Settings → APPEARANCE: Ember (default), Hammertone, Tape Machine, Saffron.
 
 On mobile the header collapses to two rows; help and LIVE SAFE move into Settings.
 
@@ -133,13 +135,13 @@ Random preset picks are loudness-aware, so a string of RND clicks reads at rough
 
 | System | Timescale | What it does |
 |---|---|---|
-| **MORPH** | seconds | Cross-fade time when loading a preset. 0 = snap, 1 = ~20 s. |
+| **CROSSFADE** | seconds | Fade time when loading a preset or changing scale. 0 = ~0.3 s, 1 = ~1.8 s. |
 | **EVOLVE** | minutes | Continuous seeded drift while a preset is held. |
 | **MUTATE** | instant | One-shot random perturbation, scaled by intensity. |
 | **JOURNEY** | ~20 min | Authored 4-phase arc (arrival → bloom → suspension → dissolve). Four shipped: morning, evening, dusk, void. |
 | **REC MOTION** | 60 s / 200 events | Records live moves into the share URL; replays on load. |
 
-MORPH and EVOLVE are macros; the rest live in the GESTURES panel. **PARTNER** adds a sympathetic second voice at a fixed relation (fifth, octave, beat-detuned). **Undo / redo** keeps 50 steps plus two A/B slots.
+CROSSFADE and EVOLVE are macros. MUTATE and JOURNEY sit in the preset strip; REC MOTION is opt-in (Settings → GENERAL). **PARTNER** adds a sympathetic second voice at a fixed relation (fifth, octave, beat-detuned). **Undo / redo** keeps 50 steps plus two A/B slots.
 
 ## Visualizers
 
@@ -177,7 +179,7 @@ Slow time, matte material, accrete over minutes rather than react per frame.
 
 Always on: `Space` HOLD · `Cmd/Ctrl+Z` / `Shift+Z` undo / redo · `<` / `>` previous / next preset.
 
-**MIDI** (desktop) — note-in sets tonic + octave. The **MIDI ▾** menu has an Ableton-style **LEARN MODE** and a **MAPPING…** modal with templates and JSON import / export. ~52 targets, multiple CCs per target. Defaults: CC1 WEATHER Y, CC2 WEATHER X, CC7 VOL, CC64 HOLD, CC71–76 the six macros.
+**MIDI** (desktop) — note-in sets tonic + octave. The **MIDI ▾** menu has an Ableton-style **LEARN MODE** and a **MAPPING…** modal with templates and JSON import / export. ~52 targets, multiple CCs per target. Defaults: CC1 WEATHER Y, CC2 WEATHER X, CC7 VOL, CC64 HOLD, CC71–76 DETUNE, AIR, TIME, ATTACK, GLIDE, SUB.
 
 **Ableton Link** — the breathing LFO syncs to Link tempo (FREE, 8/1 … 1/16) and phase-locks its peak to the downbeat. Optional **Quantize changes to Link grid** (Settings → tempo, off by default) defers root, chord, preset, and start to the next beat or bar. Requires mpump's [Link Bridge](https://github.com/gdamdam/mpump/releases), a small local companion. Nothing leaves your machine.
 
@@ -217,11 +219,11 @@ Three layers keep audio steady on stage.
 
 1. **Visuals** — low-power overlay (visualizer fps, meter rate).
 2. **Heavy FX** — shimmer / granular / graincloud / halo bypassed. Tiles stay ON with a striped cue, so your intent is preserved.
-3. **Voice density** — cap drops 7 → 4 → 3, restored on recovery.
+3. **Voice density** — cap drops 7 → 4 → 3, restored on recovery. With LIVE SAFE also on, the lower cap applies.
 
 Mitigation is fast (~9 s). Recovery is slow (~20 s plus a 30 s clean window) and unwinds one stage at a time. Scenes, links, and settings are never mutated.
 
-**LIVE SAFE** (manual) — header pill on desktop, Settings → GENERAL on mobile. Caps voices at 4, bypasses the heaviest FX, engages low-power visuals. Steady red-orange when on. Changes you make while active win on disable. Presets carry a derived `low | medium | high` stage-risk rating.
+**LIVE SAFE** (manual) — header pill on desktop, Settings → GENERAL on mobile. Caps voices at 4, bypasses the heaviest FX, engages low-power visuals. Steady red-orange when on. Heavy FX in scenes or presets loaded while it's on stay off until you turn it off; pressing an effect tile yourself still turns it on. Changes you make while active win on disable. Presets carry a derived `low | medium | high` stage-risk rating.
 
 **Headphone-safe** — Settings → GENERAL or the **SAFE** strip in the Mixer. Caps output at ~50% and shows `· HP` on VOL. Persisted.
 
@@ -274,7 +276,7 @@ git tag vX.Y.Z
 git push origin main --tags
 ```
 
-The tag push triggers the deploy workflow, which re-runs lint, typecheck, unit tests, and build, then publishes `dist/` to `gh-pages`. `npm run deploy` remains as a manual escape hatch.
+The tag push triggers the deploy workflow, which re-runs lint, typecheck, unit tests, build, and Playwright E2E, then publishes `dist/` to `gh-pages`. `npm run deploy` remains as a manual escape hatch.
 
 ---
 
