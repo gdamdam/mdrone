@@ -23,7 +23,7 @@ describe("AudioEngine.morphRun stacked morphs", () => {
     // the method against a hand-built receiver.
     const self: any = {
       ctx: { currentTime: 0 },
-      masterBus: { getOutputTrim: () => ({ gain: trim }) },
+      masterBus: { getOutputTrim: () => ({ gain: trim }), clampToSafe: (v: number) => v },
       startMasterFade: vi.fn(),
       morphTimeout: null,
       morphRestore: null,

@@ -69,6 +69,18 @@ export interface MuteSoloLocalState {
 }
 
 /**
+ * Voice levels as they will be once the given stashes are written back.
+ * Mute/solo handlers restore a stash and then stash/zero again within one
+ * event, while the levels in their closure still hold the pre-restore zeros.
+ */
+export function levelsWithStashRestored(
+  levels: Record<VoiceType, number>,
+  ...stashes: Partial<Record<VoiceType, number>>[]
+): Record<VoiceType, number> {
+  return Object.assign({ ...levels }, ...stashes);
+}
+
+/**
  * Reconcile mute/solo local state when a scene/preset/snapshot load
  * applies incoming voice levels. Everything is dropped — stashes AND
  * flags — with no level writes: the loaded scene's levels are

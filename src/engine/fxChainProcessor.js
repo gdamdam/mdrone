@@ -1118,8 +1118,11 @@ class FxGranularProcessor extends AudioWorkletProcessor {
       // pan-weighted envelope so both channels see constant grain
       // amplitude independent of the random pan distribution. Empty
       // sides (envSum ≈ 0) output the dry path cleanly.
-      const scaleL = envSumL > 0.001 ? 1 / envSumL : 0;
-      const scaleR = envSumR > 0.001 ? 1 / envSumR : 0;
+      // The divisor is floored at one centre-panned grain (cos 45°):
+      // without the floor a lone grain is divided by its own envelope and
+      // pan, cancelling both — it starts and stops at full level (click).
+      const scaleL = 1 / Math.max(Math.SQRT1_2, envSumL);
+      const scaleR = 1 / Math.max(Math.SQRT1_2, envSumR);
       const dryMix = 1 - mix;
       L[i] = sL * dryMix + grainL * scaleL * mix;
       R[i] = sR * dryMix + grainR * scaleR * mix;

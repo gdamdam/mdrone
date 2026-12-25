@@ -310,10 +310,19 @@ export function Layout({ engine, startupMode }: LayoutProps) {
   const holdToggleRef = useRef<(() => void) | null>(null);
   const recMemUnsubRef = useRef<(() => void) | null>(null);
 
+  // Headphone-safe state; see the sync effect + setter further down.
+  const [headphoneSafe, setHeadphoneSafeState] = useState<boolean>(() => {
+    try { return localStorage.getItem(STORAGE_KEYS.headphoneSafe) === "1"; }
+    catch { return false; }
+  });
   const sceneManager = useSceneManager({
     engine,
     droneViewRef,
-    onMixerSync: () => setMixerSyncToken((value) => value + 1),
+    onMixerSync: () => {
+      setMixerSyncToken((value) => value + 1);
+      // A saved scene carries its own SAFE setting — keep the badge honest.
+      setHeadphoneSafeState(engine.isHeadphoneSafe());
+    },
     startupMode,
   });
   const handlePresetNameChange = sceneManager.handlePresetNameChange;
@@ -1013,10 +1022,6 @@ export function Layout({ engine, startupMode }: LayoutProps) {
   // (otherwise the user adjusts volume from the header without ever
   // realising the cap is on). Persisted to localStorage; restored at
   // mount before the engine read so initial state is consistent.
-  const [headphoneSafe, setHeadphoneSafeState] = useState<boolean>(() => {
-    try { return localStorage.getItem(STORAGE_KEYS.headphoneSafe) === "1"; }
-    catch { return false; }
-  });
   useEffect(() => {
     engine?.setHeadphoneSafe?.(headphoneSafe);
   }, [engine, headphoneSafe]);

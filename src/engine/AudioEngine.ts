@@ -112,6 +112,7 @@ export class AudioEngine {
       fxChain: this.fxChain,
       droneFilter: this.voiceEngine.getFilterNode(),
       droneVoiceGain: this.voiceEngine.getVoiceGainNode(),
+      setClimateGain: (factor, tc) => this.voiceEngine.setClimateGain(factor, tc),
       setDroneFreq: (freq) => this.voiceEngine.setDroneFreq(freq),
       getDroneFreq: () => this.voiceEngine.getRootFreq(),
       isPlaying: () => this.voiceEngine.isPlaying(),
@@ -812,8 +813,8 @@ export class AudioEngine {
   getLimiter(): AudioWorkletNode | null { return this.masterBus.getLimiter(); }
   getOutputTrim(): GainNode { return this.masterBus.getOutputTrim(); }
 
-  setMasterVolume(v: number): void {
-    this.masterBus.setMasterVolume(v);
+  setMasterVolume(v: number, immediate = false): void {
+    this.masterBus.setMasterVolume(v, immediate);
   }
 
   getMasterVolume(): number { return this.masterBus.getMasterVolume(); }
@@ -833,7 +834,20 @@ export class AudioEngine {
   setDrive(amount: number): void { this.masterBus.setDrive(amount); }
   getDrive(): number { return this.masterBus.getDrive(); }
 
-  setHeadphoneSafe(on: boolean): void { this.masterBus.setHeadphoneSafe(on); }
+  setHeadphoneSafe(on: boolean): void {
+    if (on && !this.masterBus.isHeadphoneSafe()) {
+      const target = this.masterFadeTarget;
+      if (target > 0) {
+        // A fade-up already scheduled on the trim would ramp straight past
+        // the ceiling. Drop it, holding the current level so there's no jump.
+        const trim = this.masterBus.getOutputTrim().gain;
+        const level = trim.value;
+        this.cancelMasterFade();
+        trim.setValueAtTime(level, this.ctx.currentTime);
+      }
+    }
+    this.masterBus.setHeadphoneSafe(on);
+  }
   isHeadphoneSafe(): boolean { return this.masterBus.isHeadphoneSafe(); }
 
   setWidth(w: number): void { this.masterBus.setWidth(w); }
@@ -913,13 +927,21 @@ export class AudioEngine {
    *  `seconds` (clamped 1..3600). Transient performance gesture —
    *  not persisted in saved scenes. */
   startMasterFade(targetLinear: number, seconds: number): void {
+    const target = this.masterBus.clampToSafe(targetLinear);
+    this.masterFadeTarget = target;
     this.motionEngine.startFade(
       this.masterBus.getOutputTrim().gain,
-      targetLinear,
+      target,
       seconds,
     );
   }
-  cancelMasterFade(): void { this.motionEngine.cancelFade(); }
+  cancelMasterFade(): void {
+    this.masterFadeTarget = 0;
+    this.motionEngine.cancelFade();
+  }
+  /** Level the last master fade / morph fade-in is heading for (0 = none
+   *  or fading out). */
+  private masterFadeTarget = 0;
 
   private morphTimeout: ReturnType<typeof setTimeout> | null = null;
   /** Master level the in-flight morph will land on, and the context
@@ -968,6 +990,9 @@ export class AudioEngine {
       // a click at the midpoint.
       let target = trim.value;
       if (target < 0.01) target = savedLinear;
+      // SAFE may have been switched on since savedLinear was sampled.
+      target = this.masterBus.clampToSafe(target);
+      this.masterFadeTarget = target;
       const now = this.ctx.currentTime;
       this.morphRestore = { level: target, until: now + half };
       try { trim.cancelScheduledValues(now); } catch { /* noop */ }

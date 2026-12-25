@@ -785,8 +785,20 @@ export class VoiceEngine {
     return 0.3 + this.bloomAmount * 9.7;
   }
 
+  /** WEATHER X brightness trim, multiplied into the stack gain. */
+  private climateGain = 1;
+
+  setClimateGain(factor: number, timeConstant: number): void {
+    this.climateGain = factor;
+    // Stopped or releasing: startDrone() picks the factor up.
+    if (!this.droneOn) return;
+    this.droneVoiceGain.gain.setTargetAtTime(
+      this.voiceStackGain(), this.ctx.currentTime, timeConstant,
+    );
+  }
+
   private voiceStackGain(): number {
-    return 0.25 / Math.sqrt(Math.max(1, this.droneIntervalsCents.length));
+    return (0.25 * this.climateGain) / Math.sqrt(Math.max(1, this.droneIntervalsCents.length));
   }
 
   private glideTime(): number {

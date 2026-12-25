@@ -60,7 +60,8 @@ function createFakeEngine() {
       getDrive: () => 2.5,
       isLimiterEnabled: () => true,
       getLimiterCeiling: () => -1.2,
-      getOutputTrim: () => ({ gain: { value: 0.95 } }),
+      getMasterVolume: () => 0.95,
+      setMasterVolume: (value, immediate) => calls.push(["volume", value, immediate]),
       isHeadphoneSafe: () => false,
       getWidth: () => 1,
       setWidth: (value) => calls.push(["width", value]),
@@ -139,6 +140,7 @@ test("apply snapshot helpers push values back into the engine", () => {
     ["ceiling", -2],
     ["limiter", false],
   ]);
+  assert.deepEqual(calls.find(([key]) => key === "volume"), ["volume", 1.1, true]);
   assert.ok(calls.some(([key, value]) => key === "delayTime" && value === 0.7));
   assert.ok(calls.some(([key, value]) => key === "freeze" && value === 0.4));
 });

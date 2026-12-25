@@ -49,6 +49,7 @@ interface MotionEngineOptions {
   fxChain: FxChain;
   droneFilter: BiquadFilterNode;
   droneVoiceGain: GainNode;
+  setClimateGain: (factor: number, timeConstant: number) => void;
   setDroneFreq: (freq: number) => void;
   getDroneFreq: () => number;
   isPlaying: () => boolean;
@@ -64,7 +65,7 @@ export class MotionEngine {
   private readonly ctx: AudioContext;
   private readonly fxChain: FxChain;
   private readonly droneFilter: BiquadFilterNode;
-  private readonly droneVoiceGain: GainNode;
+  private readonly setClimateGainImpl: (factor: number, timeConstant: number) => void;
   private readonly lfoDepth: GainNode;
   private readonly userLfoDepth: GainNode;
   private readonly setDroneFreqImpl: (freq: number) => void;
@@ -143,7 +144,7 @@ export class MotionEngine {
     this.ctx = options.ctx;
     this.fxChain = options.fxChain;
     this.droneFilter = options.droneFilter;
-    this.droneVoiceGain = options.droneVoiceGain;
+    this.setClimateGainImpl = options.setClimateGain;
     this.setDroneFreqImpl = options.setDroneFreq;
     this.getDroneFreqImpl = options.getDroneFreq;
     this.isPlayingImpl = options.isPlaying;
@@ -393,10 +394,10 @@ export class MotionEngine {
     // Filter cutoff: 800 Hz (dark) → 6000 Hz (bright)
     const target = 800 * Math.pow(7.5, this.climateX);
     this.droneFilter.frequency.setTargetAtTime(target, now, tc);
-    // Voice gain boost: brighter side slightly louder for presence
-    this.droneVoiceGain.gain.setTargetAtTime(
-      0.22 + this.climateX * 0.06, now, tc,
-    );
+    // Voice gain boost: brighter side slightly louder for presence.
+    // Relative (±~1 dB) — VoiceEngine owns the absolute level, which
+    // depends on how many intervals are stacked.
+    this.setClimateGainImpl(0.88 + this.climateX * 0.24, tc);
   }
 
   getClimateX(): number { return this.climateX; }

@@ -80,6 +80,14 @@ export class SceneRecorder {
     this.recording = false;
   }
 
+  /** Stop, and replace the held events with a loaded scene's motion (or
+   *  nothing), so the next save / share carries that scene's performance
+   *  rather than the previous one's. */
+  load(events: readonly number[]): void {
+    this.recording = false;
+    this.events = events.slice();
+  }
+
   isRecording(): boolean {
     return this.recording;
   }

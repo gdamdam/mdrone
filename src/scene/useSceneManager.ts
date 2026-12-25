@@ -167,6 +167,20 @@ export function useSceneManager({
     recorderRef.current.record(id, v);
   }, []);
 
+  // Last preset id DroneView reported (or a scene load applied) — tells a
+  // real preset switch apart from the echo of a scene load.
+  const lastPresetIdRef = useRef<string | null>(null);
+  const cancelMotionReplay = useCallback(() => {
+    motionReplayCancelRef.current?.();
+    motionReplayCancelRef.current = null;
+  }, []);
+  /** Drop recorded + replaying motion when the scene is swapped out. */
+  const discardMotion = useCallback(() => {
+    cancelMotionReplay();
+    recorderRef.current.load([]);
+    setIsRecordingMotion(false);
+  }, [cancelMotionReplay]);
+
   const applyStartupScene = useCallback(() => {
     // First-ever launch (no prior autosave) → deterministic Welcome
     // preset. Every subsequent Start New pulls from the curated
@@ -275,12 +289,12 @@ export function useSceneManager({
 
     // Cancel any previous motion replay (e.g. share-URL load arriving
     // while a Continue Last Scene replay was still in flight).
-    motionReplayCancelRef.current?.();
-    motionReplayCancelRef.current = null;
-    // Reset the recorder so a fresh recording doesn't carry over
-    // events from the previous scene.
-    recorderRef.current.stop();
+    cancelMotionReplay();
+    // Hand the recorder this scene's own motion (or none), so re-saving
+    // keeps it and nothing carries over from the previous scene.
+    recorderRef.current.load(scene.motion ?? []);
     setIsRecordingMotion(false);
+    lastPresetIdRef.current = scene.drone.activePresetId ?? null;
 
     // Schedule motion replay if the loaded scene carries one.
     if (scene.motion && scene.motion.length >= 3) {
@@ -292,7 +306,7 @@ export function useSceneManager({
         );
       }
     }
-  }, [droneViewRef, engine, onMixerSync]);
+  }, [cancelMotionReplay, droneViewRef, engine, onMixerSync]);
 
   useEffect(() => {
     saveMeditateVisualizer(meditateVisualizer);
@@ -567,6 +581,7 @@ export function useSceneManager({
     // name with preset.name the moment DroneView's onPresetChange
     // callback runs.
     ignoreNextPresetNameRef.current = true;
+    discardMotion();
     droneViewRef.current?.applySnapshot(seeded);
     setCurrentSessionId(null);
     setCurrentSessionName(DEFAULT_SESSION_NAME);
@@ -588,7 +603,7 @@ export function useSceneManager({
     // 3-second settle + median-LUFS measurement → trim adjustment so
     // a string of RND clicks reads as roughly equal-loudness.
     engine.levelLoudnessAfterRnd();
-  }, [droneViewRef, engine]);
+  }, [discardMotion, droneViewRef, engine]);
 
   /** Perturb the current scene's numeric parameters by `intensity`
    *  (0..1). The full scene-history stack in DroneView captures the
@@ -605,8 +620,11 @@ export function useSceneManager({
     const seed = Math.floor(Math.random() * 0x100000000);
     const rng = mulberry32(seed);
     const mutated = mutateScene(currentSnapshot, intensity, rng);
+    // Still the same scene, so its recording is kept — but a replay in
+    // flight would overwrite the mutated values.
+    cancelMotionReplay();
     droneViewRef.current?.applySnapshot({ ...mutated, seed });
-  }, [droneViewRef]);
+  }, [cancelMotionReplay, droneViewRef]);
 
   /** Cycle to the next preset within the current preset's group.
    *  Used by the meditate fullscreen click handler. Shares the
@@ -671,6 +689,10 @@ export function useSceneManager({
   }, [captureCurrentScene]);
 
   const handlePresetNameChange = useCallback((presetId: string | null, presetName: string | null) => {
+    if (presetId !== lastPresetIdRef.current) {
+      lastPresetIdRef.current = presetId;
+      if (presetId !== null) discardMotion();
+    }
     if (ignoreNextPresetNameRef.current) {
       ignoreNextPresetNameRef.current = false;
       return;
@@ -681,7 +703,7 @@ export function useSceneManager({
     // look broken.
     if (presetName) setCurrentPresetName(presetName);
     setCurrentPresetId(presetId);
-  }, []);
+  }, [discardMotion]);
 
   // URL-deterministic evolve loop. When the current scene is playing
   // and either `evolve > 0` or a `journey` is set, the loop steps the

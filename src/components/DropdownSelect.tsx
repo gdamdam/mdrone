@@ -171,6 +171,21 @@ export function DropdownSelect<T extends string>({
     };
   }, [open]);
 
+  // Move focus into the list once it is positioned, so handleListKey
+  // receives the arrow keys (React ignores autoFocus on a <ul>).
+  const positioned = geometry !== null;
+  useEffect(() => {
+    if (open && positioned) popupRef.current?.focus({ preventScroll: true });
+  }, [open, positioned]);
+
+  // Keep the keyboard highlight visible in lists taller than the popup.
+  useEffect(() => {
+    if (!open || !positioned) return;
+    popupRef.current
+      ?.querySelector(".dropdown-select-option-highlight")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [open, positioned, highlight]);
+
   const commit = useCallback((next: T) => {
     onChange(next);
     setOpen(false);
@@ -210,8 +225,10 @@ export function DropdownSelect<T extends string>({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setHighlight((h) => (h - 1 + flat.length) % flat.length);
-    } else if (e.key === "Enter") {
+    } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
+      // Space is also the global HOLD shortcut.
+      e.stopPropagation();
       const opt = flat[highlight];
       if (opt) commit(opt.value);
     } else if (e.key === "Home") {
@@ -238,8 +255,6 @@ export function DropdownSelect<T extends string>({
             minWidth: `${geometry.width}px`,
             maxHeight: `${geometry.maxHeight}px`,
           }}
-          // Autofocus for keyboard nav
-          autoFocus
         >
           {groups
             ? (() => {

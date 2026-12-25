@@ -76,9 +76,13 @@ export function FxModal({ engine, effectId, onClose }: FxModalProps) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
 
+  // Parents pass an inline onClose, so depending on it would re-run the
+  // focus effect — and steal focus — on every parent re-render.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     const opener = document.activeElement as HTMLElement | null;
@@ -89,7 +93,7 @@ export function FxModal({ engine, effectId, onClose }: FxModalProps) {
         try { opener.focus(); } catch { /* ok */ }
       }
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div className="fx-modal-backdrop" onClick={onClose}>

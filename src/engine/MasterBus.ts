@@ -920,14 +920,25 @@ export class MasterBus {
     g.linearRampToValueAtTime(1, now + (DIP_MS + HOLD_MS + RECOVER_MS) / 1000);
   }
 
-  setMasterVolume(v: number): void {
+  /** `immediate` writes the trim without smoothing — scene loads need it
+   *  because morphRun() reads the trim back right after applying. */
+  setMasterVolume(v: number, immediate = false): void {
     const vol = Math.max(0, Math.min(1.5, v));
     this.unsafeVolumeCache = vol;
-    const effective = this.headphoneSafe ? Math.min(vol, MasterBus.HEADPHONE_SAFE_MAX) : vol;
+    const effective = this.clampToSafe(vol);
+    if (immediate) {
+      this.outputTrim.gain.value = effective;
+      return;
+    }
     this.outputTrim.gain.setTargetAtTime(effective, this.ctx.currentTime, 0.05);
   }
 
   getMasterVolume(): number { return this.unsafeVolumeCache; }
+
+  /** Cap a trim level to the headphone-safe ceiling when SAFE is on. */
+  clampToSafe(level: number): number {
+    return this.headphoneSafe ? Math.min(level, MasterBus.HEADPHONE_SAFE_MAX) : level;
+  }
 
   /** -6 dBFS linear ceiling for headphone-safe mode. */
   private static readonly HEADPHONE_SAFE_MAX = 0.5;

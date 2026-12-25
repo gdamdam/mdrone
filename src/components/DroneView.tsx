@@ -16,7 +16,7 @@ const ScaleEditorModal = lazy(() =>
 );
 import type { AudioEngine } from "../engine/AudioEngine";
 import type { VoiceType } from "../engine/VoiceBuilder";
-import { shouldTriggerHoldToggle, muteSoloAfterSceneLoad } from "./droneViewLogic";
+import { shouldTriggerHoldToggle, muteSoloAfterSceneLoad, levelsWithStashRestored } from "./droneViewLogic";
 import { PRESETS, ARRIVAL_PRESET_IDS, type PresetGroup } from "../engine/presets";
 import { trackEvent } from "../analytics";
 import { JOURNEYS, JOURNEY_IDS, type JourneyId } from "../journey";
@@ -601,6 +601,7 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
   }, [setVoiceLevel]);
 
   const toggleMute = useCallback((id: VoiceType) => {
+    const levels = levelsWithStashRestored(state.voiceLevels, soloStashRef.current);
     if (soloVoice !== null) {
       restoreFromSoloStash();
       setSoloVoice(null);
@@ -615,7 +616,7 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
           delete stashedLevelsRef.current[id];
         }
       } else {
-        stashedLevelsRef.current[id] = state.voiceLevels[id];
+        stashedLevelsRef.current[id] = levels[id];
         setVoiceLevel(id, 0);
         next.add(id);
       }
@@ -624,6 +625,9 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
   }, [setVoiceLevel, state.voiceLevels, soloVoice, restoreFromSoloStash]);
 
   const toggleSolo = useCallback((id: VoiceType) => {
+    const levels = levelsWithStashRestored(
+      state.voiceLevels, stashedLevelsRef.current, soloStashRef.current,
+    );
     if (mutedVoices.size > 0) {
       restoreFromMuteStash();
       setMutedVoices(new Set());
@@ -637,8 +641,8 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
     VOICES.forEach((v) => {
       if (v.id === id) return;
       if (!state.voiceLayers[v.id]) return;
-      if (state.voiceLevels[v.id] > 0) {
-        soloStashRef.current[v.id] = state.voiceLevels[v.id];
+      if (levels[v.id] > 0) {
+        soloStashRef.current[v.id] = levels[v.id];
         setVoiceLevel(v.id, 0);
       }
     });
@@ -668,6 +672,77 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
     setMutedVoices(cleared.mutedVoices);
     setSoloVoice(cleared.soloVoice);
   }, [mutedVoices, soloVoice]);
+
+  // Pitch-locked LFO division cycle — 0 = off, otherwise LFO rate =
+  // rootHz / N so pitch changes retune the LFO proportionally
+  // (Radigue / Éliane-style). Mirror the engine so cycling through
+  // the chip updates both sides. Not localStorage-persisted; scene
+  // snapshots carry it when non-zero.
+  const [lfoDivision, setLfoDivisionState] = useState<number>(
+    () => engine?.getLfoDivision?.() ?? 0,
+  );
+  useEffect(() => {
+    if (engine) engine.setLfoDivision(lfoDivision);
+  }, [engine, lfoDivision]);
+  const cycleLfoDivision = useCallback(() => {
+    setLfoDivisionState((prev) => {
+      if (prev === 0) return 1024;
+      if (prev === 1024) return 2048;
+      if (prev === 2048) return 4096;
+      return 0;
+    });
+  }, []);
+
+  // Tanpura string-tuning picker. Shown in the SHAPE panel only when
+  // the tanpura voice is active. Persisted so reloads keep the choice.
+  const [tanpuraTuning, setTanpuraTuningState] = useState<TanpuraTuningId>(() => {
+    try {
+      const raw = typeof window !== "undefined" ? window.localStorage?.getItem(STORAGE_KEYS.tanpuraTuning) : null;
+      if (raw && (TANPURA_TUNING_IDS as readonly string[]).includes(raw)) return raw as TanpuraTuningId;
+    } catch { /* noop */ }
+    return "classic";
+  });
+  useEffect(() => {
+    if (engine) engine.setTanpuraTuning(tanpuraTuning);
+  }, [engine, tanpuraTuning]);
+  const handleTanpuraTuning = useCallback((id: TanpuraTuningId) => {
+    setTanpuraTuningState(id);
+    try { window.localStorage?.setItem(STORAGE_KEYS.tanpuraTuning, id); } catch { /* noop */ }
+  }, []);
+
+  // Wrap getSnapshot/applySnapshot so tanpuraTuning — which lives in
+  // DroneView state rather than the scene reducer — round-trips
+  // through PortableScene the same way effectOrder does. Apply routes
+  // through handleTanpuraTuning so React state, localStorage, and
+  // engine all stay in sync (the useEffect above would otherwise
+  // overwrite the engine with the stale local value on next render).
+  const getSnapshotWithLocals = useCallback((): DroneSessionSnapshot => {
+    const base = getSnapshot();
+    const snap: DroneSessionSnapshot = { ...base, tanpuraTuning };
+    // lfoDivision lives on the engine (MotionEngine); capture it
+    // only when non-zero so legacy saves stay byte-identical for
+    // scenes that never touched the pitch-locked LFO.
+    const div = engine?.getLfoDivision?.() ?? 0;
+    if (div > 0) snap.lfoDivision = div;
+    // The merge-based reducer can still hold a division from an earlier scene.
+    else delete snap.lfoDivision;
+    return snap;
+  }, [getSnapshot, tanpuraTuning, engine]);
+  const applySnapshotWithLocals = useCallback((snap: DroneSessionSnapshot) => {
+    if (snap.tanpuraTuning && snap.tanpuraTuning !== tanpuraTuning) {
+      handleTanpuraTuning(snap.tanpuraTuning);
+    }
+    // Sync local UI state to the scene's lfoDivision so the chip
+    // reflects the loaded value (engine side is also set inside
+    // applyDroneSnapshot, but our useEffect would otherwise push
+    // the stale local 0 back on next render).
+    const nextDiv = typeof snap.lfoDivision === "number" ? snap.lfoDivision : 0;
+    if (nextDiv !== lfoDivision) setLfoDivisionState(nextDiv);
+    // Incoming snapshot's levels are authoritative — drop the local
+    // mute/solo stash so un-mute can't restore a pre-load level.
+    clearMuteSoloForLoad();
+    applySnapshot(snap);
+  }, [applySnapshot, handleTanpuraTuning, tanpuraTuning, lfoDivision, clearMuteSoloForLoad]);
 
   const [shapeCollapsed, setShapeCollapsed] = useState<boolean>(() => {
     try {
@@ -707,7 +782,7 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
     if (suppressPushRef.current) return;
     const handle = setTimeout(() => {
       if (suppressPushRef.current) return;
-      const snap = getSnapshot();
+      const snap = getSnapshotWithLocals();
       const hist = historyRef.current;
       hist.splice(historyIndexRef.current + 1);
       hist.push(snap);
@@ -716,7 +791,9 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
       syncHistoryUi();
     }, 400);
     return () => clearTimeout(handle);
-  }, [state, getSnapshot, syncHistoryUi]);
+    // lfoDivision is read off the engine, so list it to make a change to it
+    // undoable too.
+  }, [state, lfoDivision, getSnapshotWithLocals, syncHistoryUi]);
 
   // Suppress-release timer is tracked so unmount can't leave a stale
   // callback firing into a dead ref (same hygiene as the other timer
@@ -732,9 +809,8 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
   const applyAndSuppress = useCallback((snap: DroneSessionSnapshot) => {
     suppressPushRef.current = true;
     // Undo/redo and A/B recall apply a full snapshot — same staleness
-    // hazard as any other load, so the mute/solo stash resets first.
-    clearMuteSoloForLoad();
-    applySnapshot(snap);
+    // hazard as any other load; the wrapper resets the mute/solo stash.
+    applySnapshotWithLocals(snap);
     // Release after the push debounce window plus a margin so the
     // next state change from the user re-engages history cleanly.
     if (suppressReleaseTimerRef.current != null) {
@@ -744,7 +820,7 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
       suppressPushRef.current = false;
       suppressReleaseTimerRef.current = null;
     }, 500);
-  }, [applySnapshot, clearMuteSoloForLoad]);
+  }, [applySnapshotWithLocals]);
 
   const undo = useCallback(() => {
     if (historyIndexRef.current <= 0) return;
@@ -760,8 +836,8 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
     syncHistoryUi();
   }, [applyAndSuppress, syncHistoryUi]);
 
-  const saveSlotA = useCallback(() => { slotARef.current = getSnapshot(); syncHistoryUi(); }, [getSnapshot, syncHistoryUi]);
-  const saveSlotB = useCallback(() => { slotBRef.current = getSnapshot(); syncHistoryUi(); }, [getSnapshot, syncHistoryUi]);
+  const saveSlotA = useCallback(() => { slotARef.current = getSnapshotWithLocals(); syncHistoryUi(); }, [getSnapshotWithLocals, syncHistoryUi]);
+  const saveSlotB = useCallback(() => { slotBRef.current = getSnapshotWithLocals(); syncHistoryUi(); }, [getSnapshotWithLocals, syncHistoryUi]);
   const recallSlotA = useCallback(() => { if (slotARef.current) applyAndSuppress(slotARef.current); }, [applyAndSuppress]);
   const recallSlotB = useCallback(() => { if (slotBRef.current) applyAndSuppress(slotBRef.current); }, [applyAndSuppress]);
 
@@ -1119,43 +1195,6 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
     return () => { offLiveSafe(); offAdaptive(); };
   }, [engine, state.voiceLayers]);
 
-  // Tanpura string-tuning picker. Shown in the SHAPE panel only when
-  // the tanpura voice is active. Persisted so reloads keep the choice.
-  // Pitch-locked LFO division cycle — 0 = off, otherwise LFO rate =
-  // rootHz / N so pitch changes retune the LFO proportionally
-  // (Radigue / Éliane-style). Mirror the engine so cycling through
-  // the chip updates both sides. Not localStorage-persisted; scene
-  // snapshots carry it when non-zero.
-  const [lfoDivision, setLfoDivisionState] = useState<number>(
-    () => engine?.getLfoDivision?.() ?? 0,
-  );
-  useEffect(() => {
-    if (engine) engine.setLfoDivision(lfoDivision);
-  }, [engine, lfoDivision]);
-  const cycleLfoDivision = useCallback(() => {
-    setLfoDivisionState((prev) => {
-      if (prev === 0) return 1024;
-      if (prev === 1024) return 2048;
-      if (prev === 2048) return 4096;
-      return 0;
-    });
-  }, []);
-
-  const [tanpuraTuning, setTanpuraTuningState] = useState<TanpuraTuningId>(() => {
-    try {
-      const raw = typeof window !== "undefined" ? window.localStorage?.getItem(STORAGE_KEYS.tanpuraTuning) : null;
-      if (raw && (TANPURA_TUNING_IDS as readonly string[]).includes(raw)) return raw as TanpuraTuningId;
-    } catch { /* noop */ }
-    return "classic";
-  });
-  useEffect(() => {
-    if (engine) engine.setTanpuraTuning(tanpuraTuning);
-  }, [engine, tanpuraTuning]);
-  const handleTanpuraTuning = useCallback((id: TanpuraTuningId) => {
-    setTanpuraTuningState(id);
-    try { window.localStorage?.setItem(STORAGE_KEYS.tanpuraTuning, id); } catch { /* noop */ }
-  }, []);
-
   // ARRIVE choreography — a tiny 3-step state machine that runs only
   // on a true first launch (no prior autosave). Teaches the most
   // playable controls in order: SHAPE → WEATHER → TONIC. Strictly
@@ -1419,38 +1458,6 @@ export const DroneView = forwardRef<DroneViewHandle, DroneViewProps>(function Dr
     quantizeApply(() => setRoot(pc));
     advanceArrive("tonic");
   }, [setRoot, advanceArrive, quantizeApply]);
-
-  // Wrap getSnapshot/applySnapshot so tanpuraTuning — which lives in
-  // DroneView state rather than the scene reducer — round-trips
-  // through PortableScene the same way effectOrder does. Apply routes
-  // through handleTanpuraTuning so React state, localStorage, and
-  // engine all stay in sync (the useEffect above would otherwise
-  // overwrite the engine with the stale local value on next render).
-  const getSnapshotWithLocals = useCallback((): DroneSessionSnapshot => {
-    const base = getSnapshot();
-    const snap: DroneSessionSnapshot = { ...base, tanpuraTuning };
-    // lfoDivision lives on the engine (MotionEngine); capture it
-    // only when non-zero so legacy saves stay byte-identical for
-    // scenes that never touched the pitch-locked LFO.
-    const div = engine?.getLfoDivision?.() ?? 0;
-    if (div > 0) snap.lfoDivision = div;
-    return snap;
-  }, [getSnapshot, tanpuraTuning, engine]);
-  const applySnapshotWithLocals = useCallback((snap: DroneSessionSnapshot) => {
-    if (snap.tanpuraTuning && snap.tanpuraTuning !== tanpuraTuning) {
-      handleTanpuraTuning(snap.tanpuraTuning);
-    }
-    // Sync local UI state to the scene's lfoDivision so the chip
-    // reflects the loaded value (engine side is also set inside
-    // applyDroneSnapshot, but our useEffect would otherwise push
-    // the stale local 0 back on next render).
-    const nextDiv = typeof snap.lfoDivision === "number" ? snap.lfoDivision : 0;
-    if (nextDiv !== lfoDivision) setLfoDivisionState(nextDiv);
-    // Incoming snapshot's levels are authoritative — drop the local
-    // mute/solo stash so un-mute can't restore a pre-load level.
-    clearMuteSoloForLoad();
-    applySnapshot(snap);
-  }, [applySnapshot, handleTanpuraTuning, tanpuraTuning, lfoDivision, clearMuteSoloForLoad]);
 
   useImperativeHandle(ref, () => ({
     getSnapshot: getSnapshotWithLocals,

@@ -19,7 +19,9 @@ export function captureMixerSnapshot(engine: AudioEngine): MixerSessionSnapshot 
     drive: engine.getDrive(),
     limiterOn: engine.isLimiterEnabled(),
     ceiling: engine.getLimiterCeiling(),
-    volume: engine.getOutputTrim().gain.value,
+    // The user's level, not the live trim — that one is capped by SAFE and
+    // transient during a master fade or morph.
+    volume: engine.getMasterVolume(),
     headphoneSafe: engine.isHeadphoneSafe(),
     width: engine.getWidth(),
   };
@@ -34,10 +36,11 @@ export function applyMixerSnapshot(engine: AudioEngine, mixer: MixerSessionSnaps
   engine.setDrive(mixer.drive);
   engine.setLimiterCeiling(mixer.ceiling);
   engine.setLimiterEnabled(mixer.limiterOn);
-  engine.getOutputTrim().gain.value = mixer.volume;
+  // SAFE first, so the volume below is clamped under the scene's setting.
   if (typeof mixer.headphoneSafe === "boolean") {
     engine.setHeadphoneSafe(mixer.headphoneSafe);
   }
+  engine.setMasterVolume(mixer.volume, true);
   if (typeof mixer.width === "number") {
     engine.setWidth(mixer.width);
   }

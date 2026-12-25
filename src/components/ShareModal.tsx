@@ -101,9 +101,13 @@ export function ShareModal({ initialName, onBuildShareData, onClose }: ShareModa
   const URL_LENGTH_WARN = 1900;
   const showLengthWarning = !error && !busy && displayUrl.length > URL_LENGTH_WARN;
 
+  // Parents pass an inline onClose, so depending on it would re-run the
+  // focus effect — and steal focus — on every parent re-render.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     const opener = document.activeElement as HTMLElement | null;
@@ -114,7 +118,7 @@ export function ShareModal({ initialName, onBuildShareData, onClose }: ShareModa
         try { opener.focus(); } catch { /* ok */ }
       }
     };
-  }, [onClose]);
+  }, []);
 
   const copyLink = async () => {
     if (!displayUrl) return;

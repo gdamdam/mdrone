@@ -1339,9 +1339,13 @@ export class FxChain {
     grainToPlate.connect(this.parallelPlateWorklet);
 
     // Reapply pending enables for worklet-backed effects
-    for (const id of ["plate", "shimmer", "freeze", "granular", "graincloud", "halo"] as const) {
-      if (this.enabled[id]) this.setEffect(id, true);
+    // that were toggled on before the module loaded. Goes straight to
+    // applyEffectState: setEffect() early-returns on an unchanged flag, which
+    // left the freshly created input gates closed.
+    for (const id of ["plate", "hall", "cistern", "shimmer", "granular", "graincloud", "halo"] as const) {
+      if (this.enabled[id]) this.applyEffectState(id);
     }
+    if (this.enabled.freeze) this.reengageFreeze();
     // Reapply parallel send levels (in case a preset was applied before
     // the worklet was ready and set non-zero parallel plate level).
     this.applyParallelSends();
@@ -1456,12 +1460,21 @@ export class FxChain {
     if (this.enabled[id] === on) return;
     this.enabled[id] = on;
     trace("setEffect", { id, on });
-    const ins = this.inserts[id];
-    const now = this.ctx.currentTime;
 
     if (id === "hall" || id === "cistern") {
       this.syncNativeReverbBuffers();
     }
+    this.applyEffectState(id);
+  }
+
+  /** Push `enabled[id]` to the audio graph (crossfade, input gate,
+   *  feedback / activity gates). Unlike setEffect() this has no
+   *  unchanged-state guard, so it can re-sync nodes that were created
+   *  or gated after the flag was set. */
+  private applyEffectState(id: EffectId): void {
+    const on = this.enabled[id];
+    const ins = this.inserts[id];
+    const now = this.ctx.currentTime;
 
     // Apply the bypass / wet crossfade. Wet target is per-effect
     // level × (air for reverbs only).
@@ -1834,6 +1847,7 @@ export class FxChain {
 
   releaseTails(releaseSec = 0.6): void {
     const now = this.ctx.currentTime;
+    this.cancelFreezeReengage();
     this.delayFbGain.gain.setTargetAtTime(0, now, 0.08);
     this.combFbGain.gain.setTargetAtTime(0, now, 0.08);
     if (this.freezeWorklet) {
@@ -1862,10 +1876,48 @@ export class FxChain {
     trace("armParallelBus");
   }
 
+  /** Re-open the feedback / activity gates that releaseTails() closed.
+   *  The `enabled` flags never changed, so setEffect() would no-op. */
   restoreEnabledEffects(): void {
-    for (const id of EFFECT_ORDER) {
-      if (this.enabled[id]) this.setEffect(id, true);
+    const now = this.ctx.currentTime;
+    if (this.enabled.delay) {
+      this.delayFbGain.gain.setTargetAtTime(this.delayFeedback, now, this.xfadeTC);
     }
+    if (this.enabled.comb) {
+      // startDrone() calls setRootFreq() first, which may have queued a
+      // retune flush — reopen no earlier than that flush would.
+      const reopenAt = Math.max(now, this.combFlushUntilCtxTime - 0.08 * 5);
+      this.combFbGain.gain.setTargetAtTime(this.combFeedback, reopenAt, 0.08);
+    }
+    if (this.enabled.freeze) this.reengageFreeze();
+  }
+
+  private freezeReengageTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private cancelFreezeReengage(): void {
+    if (this.freezeReengageTimer === null) return;
+    clearTimeout(this.freezeReengageTimer);
+    this.pendingTimers.delete(this.freezeReengageTimer);
+    this.freezeReengageTimer = null;
+  }
+
+  /** Bring an enabled FREEZE back after a fresh start. HOLD mode snapshots
+   *  its ring on the rising edge of `active`, and at start the ring is
+   *  silent — so pass the dry signal through until the voices have
+   *  settled, then engage (same delay presets use). */
+  private reengageFreeze(): void {
+    this.cancelFreezeReengage();
+    const now = this.ctx.currentTime;
+    this.inserts.freeze.bypassGain.gain.setTargetAtTime(1, now, this.xfadeTC);
+    this.inserts.freeze.wetGain.gain.setTargetAtTime(0, now, this.xfadeTC);
+    const id = setTimeout(() => {
+      this.pendingTimers.delete(id);
+      this.freezeReengageTimer = null;
+      // Reads the flag as of now — the user may have switched it off.
+      if (this.enabled.freeze) this.applyEffectState("freeze");
+    }, 3000);
+    this.freezeReengageTimer = id;
+    this.pendingTimers.add(id);
   }
 
   /** Retune COMB to the root and re-center SUB band when the drone
